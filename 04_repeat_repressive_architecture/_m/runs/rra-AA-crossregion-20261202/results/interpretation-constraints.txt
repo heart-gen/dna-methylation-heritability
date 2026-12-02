@@ -1,0 +1,12 @@
+Interpretation constraints carried by this run:
+  - NON-GATING. No gate, claim, q-value or decision token of the accepted
+    cells changes.
+  - CoRSIV overlap is physical overlap with intervals published from other
+    tissues and donors (Gunasekara et al. 2019; GTEx). It does not show
+    that a VMR is, or is not, systemically variable in these donors.
+  - 'persists' means the association holds, at >= half its full-set
+    strength, among VMRs outside previously characterized CoRSIVs. It does
+    not show that CoRSIVs contribute nothing to the full-set estimate.
+  - The full-minus-excluded difference is tested with the JOINT chromosome
+    jackknife; the excluded set is a subset of the full set.
+  - Caudate LINE/L1 remains set aside from the claim (set_aside_from_claim).

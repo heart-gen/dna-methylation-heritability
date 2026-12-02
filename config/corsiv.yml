@@ -1,0 +1,121 @@
+# CoRSIV exclusion sensitivity (Module 04 stage 12).
+#
+# PI direction 2026-12-02 (Kynon J.M. Benjamin), for the Genome Research
+# submission: determine whether the quiescent and LINE/L1 architecture extends
+# beyond previously identified correlated regions of systemic interindividual
+# variation (CoRSIVs; Gunasekara et al. 2019 Genome Biology 20:105, and the
+# 2023 capture study, Genome Biology 24:2). Three questions:
+#   1. how often VMRs overlap CoRSIVs across score deciles (how much the ranking
+#      recapitulates previous findings);
+#   2. whether the chromatin associations persist after excluding
+#      CoRSIV-overlapping VMRs;
+#   3. whether the LINE/L1 association persists after the same exclusion.
+#
+# WHY A SEPARATE FILE. As with config/l1_subfamilies.yml: the accepted Module 04
+# cells record config_repeat_annotations_sha256, so nothing is written into
+# repeat_annotations.yml.
+#
+# WHAT THIS IS. A NON-GATING sensitivity over the three accepted cells. Every
+# row stage 12 writes carries gating = FALSE; no gate, claim or q-value of the
+# accepted cells changes. The definitions and the reading rule below were fixed
+# before any CoRSIV overlap with a VMR was computed; only the published tables
+# were read (counts, coordinate conventions, genome build).
+
+pi_locked: true
+
+source:
+  # Gunasekara et al. 2019, Additional file 1 (Excel workbook). Sheet S3 is
+  # "Annotated list of all genomic bins within the 9,926 CoRSIVs (Filtered for
+  # number of CpGs and Interindividual Range)": one row per 100-bp bin, and the
+  # CoRSIV-level interval in USCS_Coordinates_CoRSIV. Sheet S13 lists HM450k
+  # probes inside CoRSIVs with their coordinates, used for the build check.
+  # Europe PMC serves the article's supplementary files as one zip generated on
+  # request, so the zip is not byte-stable; the pinned checksum is the member's.
+  atlas_2019:
+    doi: 10.1186/s13059-019-1708-1
+    url: https://www.ebi.ac.uk/europepmc/webservices/rest/PMC6545702/supplementaryFiles
+    member: 13059_2019_1708_MOESM1_ESM.xls
+    member_sha256: 035b5679940ed67ebcb33c3cfc71437da5c34fe1298b48b96b8ea28ad172a8c5
+    corsiv_sheet: S3
+    probe_sheet: S13
+    expected_n_corsivs: 9926
+    expected_n_bins: 26446
+  # Gunasekara et al. 2023, Additional file 2. Sheet S2: "CoRSIVs targeted for
+  # Bisulfite Capture Sequencing (hg38)", 1-based starts, each linked to its
+  # 2019 Uniq_ID. Sheet S5: the 4,086 CoRSIVs analysed (inter-tissue
+  # correlations), identified by chrom;start;end;... with the S2 coordinates.
+  capture_2023:
+    doi: 10.1186/s13059-022-02827-3
+    url: https://www.ebi.ac.uk/europepmc/webservices/rest/PMC9835319/supplementaryFiles
+    member: 13059_2022_2827_MOESM2_ESM.xlsx
+    member_sha256: 4b6e04a4666cf79080eab19dcb5a4b1d90d54547a1a9961d4c9e88dbdafcac52
+    targeted_sheet: S2
+    analysed_sheet: S5
+    expected_n_targeted: 4641
+    expected_n_analysed: 4086
+  asset: inputs/supportfiles/_m/corsiv-gunasekara.hg38.tsv.gz
+  asset_report: inputs/supportfiles/_m/corsiv-asset-report.tsv
+
+# Coordinates. The 2019 CoRSIV intervals are half-open with a 0-based start
+# (chr1:630100-630700 spans the six 100-bp bins chr1:630101-630200 ...
+# chr1:630601-630700), and the 2023 sheet gives the same CoRSIVs with start + 1.
+# Some starts are printed in R scientific notation (1.61e+08); they are exact.
+coordinates:
+  start_convention: zero_based_half_open
+  # Build check: the S13 probe coordinates must agree with the project's hg38
+  # 450K universe (inputs/supportfiles/_m/450k_universe_hg38.tsv.gz) to within
+  # 1 bp for at least this fraction of probes. hg19 coordinates are tens of kb
+  # away on every chromosome, so this is decisive.
+  build: hg38
+  build_check_probe_universe: inputs/supportfiles/_m/450k_universe_hg38.tsv.gz
+  build_check_max_bp: 1
+  build_check_min_fraction: 0.95
+
+# VMR sets. A VMR "overlaps" a CoRSIV if the two share >= 1 bp. The primary
+# exclusion removes overlapping VMRs. The secondary exclusion also removes VMRs
+# within 10 kb of a CoRSIV, because Gunasekara et al. 2023 report LINE-1 and LTR
+# enrichment in the flanks of CoRSIVs, so a VMR near but outside a CoRSIV could
+# carry the same signal.
+vmr_sets:
+  all: {exclude: none}
+  exclude_corsiv_overlap: {exclude: overlap}
+  exclude_corsiv_10kb: {exclude: within_bp, window_bp: 10000}
+primary_exclusion: exclude_corsiv_overlap
+
+# Analysis sets, realized exactly as 02_test_association.R realizes them.
+analysis_sets: [primary, high_mappability]
+
+# Outcomes refitted: the BH family plus the specificity control and the three
+# complementary contrasts. Per-cell-type ATAC breakdowns are not refitted.
+outcomes: [h3k9me3_frac, quiescent_frac, line_l1_frac, accessible_frac,
+           h3k27ac_frac, atac_union_frac, h3k27me3_frac]
+
+# A subset fit needs at least this many loci (_h/07 and _h/09 use the same).
+min_subset_n: 200
+
+# Reading rule, fixed before fitting. Applied per outcome and exclusion set over
+# the regions in which the accepted claim rests (claim_regions); caudate
+# LINE/L1 and H3K9me3 are fitted and shown but not read, as in the primary.
+#   persists    in every claim region: same sign as the full-set estimate,
+#               chromosome-jackknife p < alpha, and retention (excluded / full
+#               estimate) >= min_retention; for line_l1_frac the excluded-set
+#               estimate must also keep its sign in high_mappability.
+#   attenuated  sign and p kept in every claim region, but retention <
+#               min_retention in at least one.
+#   lost        anything else.
+reading_rule:
+  alpha: 0.05
+  min_retention: 0.5
+  require_sign_kept_in:
+    line_l1_frac: high_mappability
+  claim_regions:
+    quiescent_frac: [caudate, dlpfc, hippocampus]
+    line_l1_frac: [dlpfc, hippocampus]
+    h3k9me3_frac: [dlpfc, hippocampus]
+    accessible_frac: [caudate, dlpfc, hippocampus]
+    h3k27ac_frac: [caudate, dlpfc, hippocampus]
+    atac_union_frac: [caudate, dlpfc, hippocampus]
+
+# Score deciles for the descriptive census and profiles, exactly as Figure 3d:
+# cut(local_snp_contribution_score, seq(0, 1, 0.1), include.lowest = TRUE).
+deciles: 10

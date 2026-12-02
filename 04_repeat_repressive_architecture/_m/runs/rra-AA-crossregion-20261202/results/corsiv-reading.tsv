@@ -1,0 +1,13 @@
+outcome	vmr_set	claim_regions	regions_sign_and_p_kept	min_retention	sign_kept_in	sign_kept_in_ok	reading	outcome_role	gating	sensitivity	population
+quiescent_frac	exclude_corsiv_overlap	caudate;dlpfc;hippocampus	3	0.952533929026023		TRUE	persists	bh_family	FALSE	corsiv_exclusion	AA
+quiescent_frac	exclude_corsiv_10kb	caudate;dlpfc;hippocampus	3	0.934953437410598		TRUE	persists	bh_family	FALSE	corsiv_exclusion	AA
+line_l1_frac	exclude_corsiv_overlap	dlpfc;hippocampus	2	0.99221715785732	high_mappability	TRUE	persists	bh_family	FALSE	corsiv_exclusion	AA
+line_l1_frac	exclude_corsiv_10kb	dlpfc;hippocampus	2	1.01894393967826	high_mappability	TRUE	persists	bh_family	FALSE	corsiv_exclusion	AA
+h3k9me3_frac	exclude_corsiv_overlap	dlpfc;hippocampus	2	1.15585490414407		TRUE	persists	bh_family	FALSE	corsiv_exclusion	AA
+h3k9me3_frac	exclude_corsiv_10kb	dlpfc;hippocampus	2	1.22790448695459		TRUE	persists	bh_family	FALSE	corsiv_exclusion	AA
+accessible_frac	exclude_corsiv_overlap	caudate;dlpfc;hippocampus	3	1.00621797609572		TRUE	persists	complementary_contrast	FALSE	corsiv_exclusion	AA
+accessible_frac	exclude_corsiv_10kb	caudate;dlpfc;hippocampus	3	0.972992176317013		TRUE	persists	complementary_contrast	FALSE	corsiv_exclusion	AA
+h3k27ac_frac	exclude_corsiv_overlap	caudate;dlpfc;hippocampus	3	0.976816454338959		TRUE	persists	complementary_contrast	FALSE	corsiv_exclusion	AA
+h3k27ac_frac	exclude_corsiv_10kb	caudate;dlpfc;hippocampus	3	0.942669264825868		TRUE	persists	complementary_contrast	FALSE	corsiv_exclusion	AA
+atac_union_frac	exclude_corsiv_overlap	caudate;dlpfc;hippocampus	3	1.0103019186063		TRUE	persists	complementary_contrast_independent_assay	FALSE	corsiv_exclusion	AA
+atac_union_frac	exclude_corsiv_10kb	caudate;dlpfc;hippocampus	3	0.979451991300467		TRUE	persists	complementary_contrast_independent_assay	FALSE	corsiv_exclusion	AA

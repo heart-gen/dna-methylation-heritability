@@ -746,6 +746,133 @@ history rewrite. The stage therefore finds the cells' version by checksum in the
 file's history (`257d95363`) and requires identical settings.
 `config_repeat_annotations_vs_cells` in the manifest records this.
 
+## CoRSIV exclusion (non-gating, 2026-12-02)
+
+Run `rra-AA-crossregion-20261202` was produced by `_h/12_corsiv_exclusion.R`
+with `config/corsiv.yml`, before either file was committed. The manifest
+therefore records `git_commit = 11703ade0` with `git_dirty = true`. The record
+of what ran is the copy of the stage in the run's `code/` directory, which is
+identical to the committed script. The run is not sealed (`sealed = FALSE`):
+the PI removed the sealing requirement on 2026-12-02. It writes
+`output_checksums.tsv` and `finished_at`. `started_at` is the time the run
+directory was created, after all fitting, because the stage calls `new_run()`
+only once every fit has succeeded.
+
+The stage asks whether the chromatin and repeat associations are carried by
+correlated regions of systemic interindividual variation (CoRSIVs). CoRSIVs are
+regions whose methylation varies between individuals consistently across
+tissues. They are under strong genetic influence and enriched for LINE-1 and
+LTR elements in their flanks (Gunasekara et al. 2019, Genome Biol 20:105;
+Gunasekara et al. 2023, Genome Biol 24:2). Our VMRs were not selected for
+systemic variation, so the question is empirical.
+
+**Definitions.**
+
+- CoRSIVs are the 9,926 intervals of the 2019 atlas (Additional file 1, sheet
+  S3; hg38, 0-based half-open). They are built into
+  `inputs/supportfiles/_m/corsiv-gunasekara.hg38.tsv.gz` by
+  `inputs/supportfiles/_h/04_build_corsiv_asset.R`, and the source sha256s are
+  pinned in `config/corsiv.yml`.
+  - Build check: 1,686 of the 1,693 atlas HM450k probes in the project's hg38
+    450K universe agree to within 1 bp (0.9959; threshold 0.95).
+  - The 2023 capture set (4,641 targeted, 4,086 analysed) is a secondary flag
+    only.
+- Overlap means at least 1 bp, after the 1-based starts of `vmr-features.tsv`
+  are converted.
+- There are two exclusion sets:
+  - `exclude_corsiv_overlap`;
+  - `exclude_corsiv_10kb`, with no CoRSIV within 10 kb. That is the flank in
+    which the 2023 paper reports LINE-1 and LTR enrichment.
+- The outcomes are:
+  - the BH family: quiescent, LINE/L1 and H3K9me3;
+  - the complementary contrasts: accessible, H3K27ac and ATAC union;
+  - the H3K27me3 control.
+
+  Each is fitted in the `primary` and `high_mappability` analysis sets, with a
+  minimum subset n of 200.
+- The reading rule was locked in `config/corsiv.yml` before fitting. An outcome
+  is read per claim region, and caudate LINE/L1 stays set aside:
+  - `persists`: in every claim region, the excluded-set estimate keeps its sign
+    at jackknife p < 0.05 and retains at least 0.5 of the full-set estimate.
+    LINE/L1 must also keep its sign in `high_mappability`.
+  - `attenuated`: sign and p hold, but retention is below 0.5 in some claim
+    region.
+  - `lost`: anything else.
+
+Before any refit, the rebuilt primary model reproduces all 21 primary fits of
+the accepted cells (maximum |Δ| 5e-16).
+
+**Census.**
+
+| | Caudate | DLPFC | Hippocampus |
+|---|---|---|---|
+| VMRs overlapping a CoRSIV | 686 / 11,251 (6.1%) | 741 / 9,251 (8.0%) | 743 / 9,166 (8.1%) |
+| Overlap, bottom to top decile | 1.6% to 16.9% | 2.1% to 26.1% | 2.7% to 26.1% |
+| Within 10 kb, top decile | 31.2% | 40.9% | 41.4% |
+| Overlap per SD of the rank, log-odds (jackknife p) | 1.455 (1.2e-20) | 1.305 (3.2e-19) | 1.229 (3.8e-21) |
+
+- The VMRs overlap 1,031 distinct CoRSIVs across the three regions.
+- The slope is 1.34-1.47 with the 2023 flag and 0.61-0.70 with the 10-kb flag.
+- CoRSIV overlap is higher among VMRs that overlap each annotation than among
+  those that do not:
+  - quiescent chromatin: 9.7-11.2% versus 4.1-6.3%;
+  - L1: 11.1-14.1% versus 5.2-7.2%;
+  - H3K9me3: 10.2-15.2% versus 5.7-7.6%.
+
+**Refits.** Primary set, read as full, then excluding overlap, then excluding
+±10 kb:
+
+- Quiescent:
+  - caudate: 0.439, 0.434, 0.432;
+  - DLPFC: 0.399, 0.380, 0.373;
+  - hippocampus: 0.456, 0.445, 0.464.
+- LINE/L1:
+  - DLPFC: 0.310, 0.308, 0.316;
+  - hippocampus: 0.332, 0.347, 0.340;
+  - caudate, set aside: 0.016, 0.016, 0.019.
+- H3K9me3:
+  - DLPFC: 0.318, 0.388, 0.411;
+  - hippocampus: 0.255, 0.294, 0.313.
+
+  The estimates grow after exclusion. In DLPFC the joint-jackknife p for the
+  overlap exclusion is 0.044 (0.099 at 10 kb); in hippocampus it is 0.11-0.19.
+- The accessible, H3K27ac and ATAC-union depletions stay within 0.94-1.01 of
+  the full-set estimate, at -0.38 to -0.52.
+- The high-mappability set tells the same story. LINE/L1 keeps its sign in
+  every region: DLPFC 0.319 to 0.342, hippocampus 0.333 to 0.315-0.373.
+
+**Reading.** Every outcome reads `persists` under both exclusions. Minimum
+retention over the claim regions, as overlap and then 10 kb:
+
+- quiescent: 0.953, 0.935;
+- LINE/L1: 0.992, 1.019;
+- H3K9me3: 1.156, 1.228;
+- the contrasts: 0.94-1.01.
+
+CoRSIVs concentrate at the top of the rank but do not carry the architecture.
+
+**Limits.**
+
+- The CoRSIV intervals were published from other tissues and donors. Overlap
+  does not show that a VMR is, or is not, systemically variable in these
+  donors.
+- `persists` does not show that CoRSIVs contribute nothing to the full-set
+  estimate.
+- The joint-jackknife differences are not corrected across the 84 contrasts.
+  Eight have p < 0.05:
+  - four are strengthenings of a claimed association or contrast: DLPFC H3K9me3
+    in both sets, hippocampus high-mappability LINE/L1, and DLPFC H3K27ac;
+  - three are in the H3K27me3 control;
+  - one is a 4% weakening of the caudate high-mappability H3K27ac depletion.
+- In `corsiv-census-summary.tsv`, `n_distinct_corsivs_hit_any_region` holds the
+  same cross-region value on every row.
+
+**Figure.** The supplementary figure is
+`11_integrated_manuscript_outputs/_h/13_figure_corsiv_exclusion.R`, which
+produced run `fig-AA-corsiv-20261202-a`. That run supersedes
+`fig-AA-corsiv-20261202`, whose panel b faceted by outcome and truncated the
+strip labels. The earlier directory is kept on disk and not cited.
+
 ## QC scripts
 
 `_h/06` and `_h/07` are post-hoc analyses OF sealed runs, not stages of one.
@@ -833,6 +960,7 @@ so they are cited but never decide a claim. Each run's manifest field
 | rra-AA-crossregion-20261007 | shared_vs_region_unique_vmrs | rra-AA-{caudate,dlpfc,hippocampus}-20260925-a | 2026-10-07T14:58 at a233c4543, git_dirty false | 2026-10-08 | Kynon J.M. Benjamin | Reproduces all 45 sealed primary fits to 1e-6. Quiescent enrichment and accessible-chromatin depletion are present in shared VMRs in all three regions, at about half the strength they have in region-unique VMRs. The H3K9me3 and the DLPFC/hippocampus LINE/L1 associations are absent from shared VMRs and carried by region-unique ones; the unique minus shared gap survives the joint jackknife (H3K9me3 p 0.016 / 3.4e-05 / 1.0e-07; LINE/L1 p 7.7e-06 / 2.4e-05). The run cannot separate region-restricted biology from region-unique VMRs being more sequence-sensitive. Figure 3 must not call LINE/L1 or H3K9me3 a property of VMRs common to all regions. |
 | rra-AA-crossregion-20261007-a | line_l1_subfamily_resolution | rra-AA-{caudate,dlpfc,hippocampus}-20260925-a; repeat-masker.LINE_L1.subfamily.hg38.tsv.gz | 2026-10-07T23:55 at b924291e3, git_dirty false | 2026-10-08 | Kynon J.M. Benjamin | Definitions in config/l1_subfamilies.yml (pi_locked, fixed before fitting). The union guard passed to 5.6e-16 and the model reproduction to 4.4e-16. DLPFC and hippocampus: old L1M +0.37 / +0.40 (survives high mappability, +0.32 / +0.36), young L1HS/L1PA +0.29 / +0.30, young minus old p 0.40 / 0.36; all three prespecified contrasts read not_consistent. Young L1 is untestable under high mappability (56 VMRs, floor 100). Full-length vs fragment is underpowered (about 114 VMRs). Caudate is set aside: young -0.25 against old +0.31 cancel to its null line_l1_frac. Overlap only; no activity, expression or retrotransposition claim. |
 | rra-AA-crossregion-20261012 | rank_geometry | rra-AA-{caudate,dlpfc,hippocampus}-20260925-a; lgv-AA-{caudate,dlpfc,hippocampus}-rescore-20260913 | 2026-10-12T09:22 at a773ee32e, git_dirty false | 2026-10-12 | Kynon J.M. Benjamin | Reproduces all 24 sealed primary fits to 1e-6. With the geometry-free rank, and with log SNP count, log p_eff and LD added as covariates, all 48 refits keep the primary's sign and nominal significance; quiescent, accessible, H3K27ac and ATAC union stay within 0.92-1.07 of the primary. The rank's chromatin associations are not produced by the joint model's geometry terms. |
+| rra-AA-crossregion-20261202 | corsiv_exclusion | rra-AA-{caudate,dlpfc,hippocampus}-20260925-a; corsiv-gunasekara.hg38.tsv.gz | not sealed (PI direction 2026-12-02); 2026-12-02 at 11703ade0, git_dirty true, code/ snapshot | 2026-12-02 | Kynon J.M. Benjamin | Reproduces all 21 primary fits (max 5e-16). 6.1-8.1% of VMRs overlap one of the 9,926 published CoRSIVs, rising from 1.6-2.7% in the bottom decile to 16.9-26.1% in the top. With CoRSIV-overlapping VMRs, or VMRs within 10 kb of one, excluded, every claimed association persists (minimum retention 0.935); H3K9me3 grows. CoRSIVs do not carry the chromatin and repeat architecture. |
 
 ### The ATAC contrast, added 2026-09-25 (T8 and T11)
 
