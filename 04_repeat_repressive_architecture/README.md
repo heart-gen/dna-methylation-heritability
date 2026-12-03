@@ -867,11 +867,23 @@ CoRSIVs concentrate at the top of the rank but do not carry the architecture.
 - In `corsiv-census-summary.tsv`, `n_distinct_corsivs_hit_any_region` holds the
   same cross-region value on every row.
 
-**Figure.** The supplementary figure is
-`11_integrated_manuscript_outputs/_h/13_figure_corsiv_exclusion.R`, which
-produced run `fig-AA-corsiv-20261202-a`. That run supersedes
-`fig-AA-corsiv-20261202`, whose panel b faceted by outcome and truncated the
-strip labels. The earlier directory is kept on disk and not cited.
+**Figures.** The analysis appears in two places:
+
+- Supplemental Fig. S7 is drawn by
+  `11_integrated_manuscript_outputs/_h/13_figure_corsiv_exclusion.R`, run
+  `fig-AA-corsiv-20261202-b`.
+- Figure 3 panel c carries the two exclusion arms as extra rows of its
+  sensitivity matrix. `_h/14_rebuild_figure3_corsiv.R` reruns
+  `_h/07_figure3_repeat_repressive.R --corsiv-run` into run
+  `fig-AA-fig3-20261202-a`, which replaces only Figure 3 of `fig-all-20261022-b`
+  in the manuscript. See the Module 11 README.
+
+Superseded runs, kept on disk and not cited:
+
+- `fig-AA-corsiv-20261202`: panel b faceted by outcome and truncated the strip
+  labels.
+- `fig-AA-corsiv-20261202-a` and `fig-AA-fig3-20261202`: rendered in Liberation
+  Sans rather than the accepted figures' Nimbus Sans.
 
 ## QC scripts
 

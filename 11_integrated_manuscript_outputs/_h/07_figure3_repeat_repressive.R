@@ -10,7 +10,10 @@
 ##      union) and the H3K27me3 specificity control -- the compartments that
 ##      run the OTHER way
 ##   c  the locked analysis sets, so a reader sees the sensitivities rather
-##      than being told they passed
+##      than being told they passed; with --corsiv-run, two more rows: the
+##      primary model without CoRSIV-overlapping VMRs and without VMRs within
+##      10 kb of a CoRSIV (the non-gating Module 04 stage 12 run, added
+##      2026-12-02 after the plan was locked; it changes no claim)
 ##   d  the continuous gradient behind panel a, across score deciles
 ##
 ## WHAT THIS FIGURE MAY AND MAY NOT SAY
@@ -42,6 +45,8 @@
 ##   Rscript 07_figure3_repeat_repressive.R --cohort AA --run-id fig-all-YYYYMMDD
 ##   Rscript 07_figure3_repeat_repressive.R --cohort AA --run-id smoke \
 ##       --out-dir /path/to/draft
+##   Rscript 07_figure3_repeat_repressive.R --cohort AA --run-id fig-AA-fig3-YYYYMMDD \
+##       --corsiv-run rra-AA-crossregion-20261202
 
 source(file.path(Sys.getenv("V2_REPO_ROOT", "."), "00_shared", "load.R"))
 source(file.path(V2_ROOT, "11_integrated_manuscript_outputs", "_h",
@@ -54,6 +59,7 @@ suppressPackageStartupMessages({
 
 opts <- parse_v2_args(require = c("cohort", "run_id"))
 cohort  <- opts$cohort
+corsiv_run <- opts$corsiv_run   # NULL: panel c as accepted in fig-all-20261022-b
 regions <- load_config("cohorts")$regions
 
 module_root <- file.path(V2_ROOT, "11_integrated_manuscript_outputs")
@@ -147,6 +153,10 @@ SET_LABELS <- c(
     adjust_cell_composition = "MuSiC adjusted",
     adjust_cell_composition_scmd = "scMD adjusted",
     low_cell_composition    = "Low cell content")
+CORSIV_LABELS <- c(
+    exclude_corsiv_overlap  = "No CoRSIVs",
+    exclude_corsiv_10kb     = "No CoRSIVs \u00b110 kb")
+if (!is.null(corsiv_run)) SET_LABELS <- c(SET_LABELS, CORSIV_LABELS)
 
 prep <- function(dt) {
     d <- copy(dt)
@@ -268,7 +278,43 @@ legend_note(run_dir, FIG3, "b", paste0(
     "rate. Contrast, complementary contrast; Control, specificity control."))
 
 ## ------------------------------------------- c. the five locked analysis sets
-sens <- prep(assoc[predictor == PREDICTOR & outcome %in% BH_FAMILY])
+## Optional CoRSIV rows. They come from the non-gating Module 04 stage 12 run,
+## which refits the primary model (analysis_set == "primary") on two VMR
+## subsets. They are drawn as two more rows of the same matrix with the same
+## HC3 standard error the other rows use. The run must have been fitted on
+## exactly the accepted cells read above and must reproduce their primary
+## estimates.
+corsiv_rows <- NULL
+if (!is.null(corsiv_run)) {
+    cdir <- file.path(V2_ROOT, "04_repeat_repressive_architecture", "_m", "runs", corsiv_run)
+    cmf <- fread(file.path(cdir, "manifest.tsv"), colClasses = "character")
+    cfield <- function(f) { v <- cmf$value[cmf$field == f]; if (length(v) == 1L) v else NA_character_ }
+    if (!identical(cfield("sensitivity"), "corsiv_exclusion")) stop(corsiv_run, " is not a CoRSIV exclusion run")
+    if (is.na(cfield("finished_at")) || !nzchar(cfield("finished_at"))) stop(corsiv_run, " has not finished")
+    if (!identical(cfield("cohort"), cohort)) stop(corsiv_run, " is cohort ", cfield("cohort"), ", not ", cohort)
+    cas <- fread(file.path(cdir, "results", "corsiv-exclusion-association.tsv"))
+    cas <- cas[analysis_set == "primary" & outcome %in% BH_FAMILY]
+    src <- unique(cas[, .(region, source_run_id)])
+    if (!setequal(paste(src$region, src$source_run_id), paste(names(RRA), unname(RRA)))) {
+        stop(corsiv_run, " was fitted on ", paste(src$source_run_id, collapse = ", "),
+             ", not on the accepted cells ", paste(RRA, collapse = ", "))
+    }
+    chk <- merge(cas[vmr_set == "all", .(region, outcome, est_c = estimate, se_c = se_hc3)],
+                 assoc[analysis_set == "primary" & predictor == PREDICTOR & outcome %in% BH_FAMILY,
+                       .(region, outcome, estimate, se)], by = c("region", "outcome"))
+    stopifnot(nrow(chk) == 9L)
+    if (chk[, max(abs(est_c - estimate), abs(se_c - se))] > 1e-6) {
+        stop(corsiv_run, " does not reproduce the accepted primary estimates")
+    }
+    corsiv_rows <- cas[vmr_set %in% names(CORSIV_LABELS),
+                       .(outcome, outcome_role, region, analysis_set = vmr_set,
+                         predictor = PREDICTOR, n, n_fitted, estimate, se = se_hc3,
+                         z = estimate / se_hc3, p = p_hc3, q = NA_real_, arm_fitted = TRUE)]
+    stopifnot(nrow(corsiv_rows) == 18L)
+    message("[corsiv] panel c adds ", nrow(corsiv_rows), " CoRSIV-excluded fits from ", corsiv_run)
+}
+sens <- prep(rbind(assoc[predictor == PREDICTOR & outcome %in% BH_FAMILY],
+                   corsiv_rows, fill = TRUE))
 sens[, set := factor(SET_LABELS[analysis_set], levels = unname(SET_LABELS))]
 sens <- sens[!is.na(set)]
 ## An arm Module 04 did not fit in a region (scMD: its integration gate passes
@@ -315,6 +361,9 @@ pC <- ggplot(sens, aes(region, set, fill = estimate, alpha = !set_aside)) +
 legend_note(run_dir, FIG3, "c", paste(
     "The BH-family outcomes under each locked analysis set, as association per SD",
     "(tile fill and printed value; bold, 95% interval excludes zero); faded, set aside.",
+    if (is.null(corsiv_run)) "" else paste0(
+        "The two CoRSIV rows refit the primary model without VMRs overlapping, or within 10 kb of, ",
+        "a published CoRSIV (", corsiv_run, "; non-gating, added after the plan was locked)."),
     if (is.null(nf_cap)) "" else nf_cap))
 
 ## --------------------------------- d. the continuous gradient behind panel a
@@ -372,18 +421,20 @@ STEM <- FIG3
 
 ## free(): panel b's left-hand role strips otherwise set the axis column for
 ## every panel and leave a, c and d with a wide empty margin.
+## Two more tile rows with the CoRSIV arms; panel c grows with them.
+C_HEIGHT <- if (is.null(corsiv_run)) 0.8 else 1.05
 figure <- (free(pA) / pB / free(pC) / free(pD)) +
-    plot_layout(heights = c(0.95, 1.15, 0.8, 0.85)) +
+    plot_layout(heights = c(0.95, 1.15, C_HEIGHT, 0.85)) +
     fig_tags() & TAG_THEME
 
-save_figure(figure, STEM, width = FIG_WIDTH_FULL, height = 8.5,
-            fig_dir = fig_dir)
+save_figure(figure, STEM, width = FIG_WIDTH_FULL,
+            height = if (is.null(corsiv_run)) 8.5 else 8.9, fig_dir = fig_dir)
 
 ## ---------------------------------------------------------- source data
 runs_used <- unname(RRA)
 TBL <- "results/association-results-all-regions.tsv"
-sd <- function(dt, nm, tbl, filt) {
-    write_source_data(dt, paste0(STEM, "_", nm), runs_used, tbl, SCRIPT,
+sd <- function(dt, nm, tbl, filt, runs = runs_used) {
+    write_source_data(dt, paste0(STEM, "_", nm), runs, tbl, SCRIPT,
                       filt, data_dir)
 }
 KEEP <- c("outcome", "outcome_role", "region", "analysis_set", "predictor",
@@ -402,9 +453,16 @@ sd(oth[, KEEP, with = FALSE], "panel_b", TBL,
           "'; complementary contrasts, specificity control and descriptive ",
           "outcomes. These are outside the BH family and do not share its ",
           "error rate."))
-sd(sens[, c(KEEP, "set_aside"), with = FALSE], "panel_c", TBL,
+sd(sens[, c(KEEP, "set_aside"), with = FALSE], "panel_c",
+   if (is.null(corsiv_run)) TBL else paste0(TBL, "; ", corsiv_run,
+                                            "/results/corsiv-exclusion-association.tsv"),
    paste0("predictor == '", PREDICTOR, "'; BH family across all five locked ",
-          "analysis sets"))
+          "analysis sets",
+          if (is.null(corsiv_run)) "" else paste0(
+              "; plus analysis_set exclude_corsiv_overlap and exclude_corsiv_10kb from ",
+              corsiv_run, " (its vmr_set; analysis_set == 'primary'; se = se_hc3, p = p_hc3, ",
+              "q not defined: non-gating)")),
+   runs = c(runs_used, corsiv_run))
 sd(grad, "panel_d", "results/vmr-features.tsv",
    paste0("all VMRs with a finite overlap fraction; deciles of ",
           "local_snp_contribution_score; descriptive proportions, no ",

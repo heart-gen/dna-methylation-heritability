@@ -290,6 +290,34 @@ run" panel, keeping the letters aligned with the AA figure, and ships no source
 data. A partial set still stops at `require_accepted_upstream()`. Accepted as is
 by the PI on 2026-10-06; running Module 03 on the pooled arm was not requested.
 
+## Figure 3 with the CoRSIV rows (2026-12-02)
+
+At the PI's request, Figure 3 panel c now shows the Module 04 CoRSIV exclusion
+analysis, run `rra-AA-crossregion-20261202`, as two more rows of the
+sensitivity matrix: "No CoRSIVs" and "No CoRSIVs ±10 kb". This makes it visible
+that excluding CoRSIVs preserves the primary estimates.
+
+- `_h/07_figure3_repeat_repressive.R` takes an optional `--corsiv-run`. Without
+  it, the figure is drawn exactly as accepted in `fig-all-20261022-b`.
+- With it, the builder adds the 18 primary-model refits (3 outcomes × 3 regions
+  × 2 exclusions), using the HC3 standard error the other rows use. Before
+  drawing, it checks two things: that the CoRSIV run was fitted on the accepted
+  cells it reads, and that the run's full-set fits reproduce their primary
+  estimates to 1e-6.
+- `_h/14_rebuild_figure3_corsiv.R` builds Figure 3 alone into run
+  `fig-AA-fig3-20261202-a`. The manuscript takes only Figure 3 from it.
+  `fig-all-20261022-b` is unchanged, and panels a, b and d are identical to its
+  version.
+
+Quest has no Nimbus Sans, the typeface of the accepted run built on quickball;
+its fontconfig substitutes Liberation Sans. Both CoRSIV figure runs
+(`fig-AA-fig3-20261202-a` and `fig-AA-corsiv-20261202-b`) were therefore drawn
+with `FONTCONFIG_FILE` pointing at a fontconfig file. That file adds a directory
+holding the URW `NimbusSans-*.otf` files (from `gsfonts`) and prefers
+`Nimbus Sans` for `sans`, `sans-serif` and `Helvetica`. Neither the fonts nor
+the file are in the repository. To reproduce the runs, recreate both and export
+`FONTCONFIG_FILE` before calling `srun`.
+
 ## The 2026-10-03 rebuild
 
 What changed in the builders, and why each change was needed. In every case the
