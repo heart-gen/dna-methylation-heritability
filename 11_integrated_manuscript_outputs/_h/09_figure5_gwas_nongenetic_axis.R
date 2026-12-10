@@ -303,8 +303,8 @@ pC <- ggplot(dist, aes(estimate, region)) +
     scale_shape_manual(values = setNames(c(16, 1), c("q < 0.05", "q \u2265 0.05")),
                        guide = "none") +
     scale_y_discrete(limits = rev, expand = expansion(add = c(0.5, 0.85))) +
-    ## Shortened by the PI (2026-12-10), without "relative".
-    labs(x = "Log-odds of GWAS locus proximity per SD of local genetic influence",
+    ## The PI's shortened wording (2026-12-10), with the shared vocabulary.
+    labs(x = paste("Log-odds of GWAS locus proximity", LAB_PER_SD),
          y = NULL,
          caption = paste0("\u25cf trait with q < 0.05   \u25cb q \u2265 0.05   ",
                           "\u25c6 schizophrenia   grey bar, IQR; tick, median")) +
