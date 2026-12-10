@@ -67,7 +67,7 @@ load_aging <- function(cohort, regions) {
     ## a reader cannot take the point estimate of a gated region as a percentage.
     per[, mag_ok := primary_relative_magnitude_reportable %in% c(TRUE, "TRUE")]
     per[, p_lab := paste0("P = ", signif(primary_p, 2),
-                          fifelse(mag_ok, "", " · signed test only"))]
+                          fifelse(mag_ok, "", " \u2020"))]
     per[, region := as_region(region)]
     gat[, region := as_region(region)]
     list(runs = unname(AGE), per = per, gat = gat, qrt = qrt, token = token)
@@ -85,14 +85,20 @@ panel_aging_primary <- function(per) {
                   colour = "grey35") +
         scale_colour_manual(values = REGION_COLORS, guide = "none") +
         scale_y_discrete(limits = rev, expand = expansion(add = c(0.5, 0.8))) +
-        labs(x = "Age-effect gradient per SD of rank", y = NULL) +
+        ## Room on the right: the P labels are anchored to the panel edge, and
+        ## without it they sat across the zero line.
+        scale_x_continuous(expand = expansion(mult = c(0.04, 0.28))) +
+        labs(x = paste0("Age-effect gradient\n", LAB_PER_SD), y = NULL,
+             caption = if (any(!per$mag_ok)) "\u2020 only the sign is interpreted") +
         BASE_THEME + NO_TITLES + GRID_Y
     note <- paste0(
-        "Gradient in the debiased squared age effect along the local SNP ",
-        "contribution rank, ratio scale, with 95% intervals. Cross-sectional design: ",
-        "age-associated differences, never change with age. Signed test only: the ",
-        "magnitude gate withholds a proportional reading (", sum(!per$mag_ok), " of ",
-        nrow(per), " regions).")
+        "Gradient in the debiased squared age effect per SD of relative local ",
+        "genetic influence, ratio scale, with 95% intervals. Cross-sectional design: ",
+        "age-associated differences, never change with age. Dagger: only the sign ",
+        "is interpreted, because the mean age effect that scales the estimate is ",
+        "not separated from zero (", sum(!per$mag_ok), " of ", nrow(per),
+        " regions; ", paste(per[mag_ok == FALSE, as.character(region)], collapse = ", "),
+        ").")
     list(plot = plot, note = note)
 }
 
@@ -205,7 +211,7 @@ panel_environmental <- function(rel, LIM, legend = TRUE) {
         scale_colour_manual(values = REGION_COLORS, name = NULL,
                             guide = if (legend) "legend" else "none") +
         ## Two lines: at Figure 5's half width the one-line title was clipped.
-        labs(x = "Exposure-explained variance gradient\nper SD of rank",
+        labs(x = paste0("Exposure-explained variance gradient\n", LAB_PER_SD),
              y = NULL, caption = paste0(SIG_KEY, "   ? undetermined")) +
         BASE_THEME + NO_TITLES + GRID_Y + KEY_THEME +
         theme(legend.position = "top", legend.margin = margin(0, 0, -4, 0))
@@ -245,7 +251,7 @@ panel_psychiatric_vs_other <- function(traits, summ, model_id) {
                           name = NULL) +
         ## Headroom so the P label clears the topmost outlier.
         scale_y_continuous(expand = expansion(mult = c(0.05, 0.16))) +
-        labs(x = NULL, y = "Axis estimate (score SD)") +
+        labs(x = NULL, y = "Log-odds of proximity\nper SD") +
         BASE_THEME + NO_TITLES + GRID_Y +
         theme(legend.position = "top", legend.margin = margin(0, 0, -4, 0))
     note <- paste(
