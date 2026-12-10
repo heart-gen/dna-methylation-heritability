@@ -96,28 +96,36 @@ FIG_S <- paste0("figureS_", sub("^figure_", "", FIG), "_sensitivity")
 
 ## ------------------------------------------------------------ test labels
 
+## Figure vocabulary (2026-12-10): a row names its outcome, and its predictor
+## only when that is not relative local genetic influence -- the predictor of
+## almost every row, which the key states once. The old labels named it "rank"
+## and the robustness column "Module 04 gate", both internal terms.
 OUTCOME_LABELS <- c(
     line_l1_frac   = "LINE/L1",
     h3k9me3_frac   = "H3K9me3",
     quiescent_frac = "Quiescent",
     h3k27me3_frac  = "H3K27me3",
-    quasibinomial_continuous_local_snp_contribution_score = "CpG meQTL burden",
-    expression_nearest_gene = "Nearest gene",
-    expression_abc = "ABC gene",
+    quasibinomial_continuous_local_snp_contribution_score = "cis-meQTL burden",
+    expression_nearest_gene = "Expression",
+    expression_abc = "ABC-linked expression",
     psi = "Splicing")
 PREDICTOR_LABELS <- c(
-    local_snp_contribution_score_z = "rank",
-    r2_pred_oof_z         = "held-out R²",
-    local_genetic_control = "rank",
+    local_snp_contribution_score_z = "",
+    r2_pred_oof_z         = "held-out R\u00b2",
+    local_genetic_control = "",
     any_meqtl_support     = "any meQTL",
     meqtl_proportion      = "meQTL fraction")
-FAMILY_LABELS <- c(repeat_architecture = "Repeat/repressive",
+FAMILY_LABELS <- c(repeat_architecture = "Quiescent and\nrepeat-associated",
                    meqtl_burden        = "meQTL",
-                   expression_coupling = "Coupling",
+                   expression_coupling = "Transcriptional\ncoupling",
                    control             = "Control")
+PREDICTOR_KEY <- paste("Predictor: relative local genetic influence, unless",
+                       "another is named in parentheses")
+FDR_KEY <- "* q < 0.05 within each analysis's FDR family"
 
 label_test <- function(outcome, predictor) {
-    paste0(OUTCOME_LABELS[outcome], " · ", PREDICTOR_LABELS[predictor])
+    pl <- PREDICTOR_LABELS[predictor]
+    paste0(OUTCOME_LABELS[outcome], fifelse(nzchar(pl), paste0(" (", pl, ")"), ""))
 }
 plotted <- replication[in_claim_family == TRUE | is_negative_control == TRUE]
 for (nm in c("outcome", "predictor")) {
@@ -148,8 +156,11 @@ encode_state <- function(d) {
     d
 }
 
-MARK_KEY <- paste0("* FDR < 0.05 within the source module's family\n",
-                   "● replicated   ○ not   n/N: Module 04 gate, regions passing / required")
+MARK_KEY <- paste0(FDR_KEY, "\n",
+                   "\u25cf replicated across regions   \u25cb not\n",
+                   "Robust regions, n/N: the association survives every sensitivity\n",
+                   "analysis in n of the N regions required\n", PREDICTOR_KEY)
+ROBUST_COL <- "Robust\nregions"
 
 tile_theme <- BASE_THEME + NO_TITLES +
     theme(axis.line = element_blank(), axis.ticks = element_blank(),
@@ -205,7 +216,7 @@ gate_marks <- merge(
                        predictor == "local_snp_contribution_score_z" &
                        is_negative_control == FALSE, .(family, label, outcome)]),
     m04, by = "outcome")
-gate_marks[, region := "Module 04\ngate"]
+gate_marks[, region := ROBUST_COL]
 
 pA <- ggplot(cells, aes(region, label)) +
     geom_tile(aes(fill = state), colour = "white", linewidth = 0.7) +
@@ -222,7 +233,7 @@ pA <- ggplot(cells, aes(region, label)) +
                                  "Negative, n.s." = "\u2212, n.s.",
                                  "Negative, P < 0.05" = "\u2212, P < 0.05")) +
     scale_colour_manual(values = STATE_TEXT, guide = "none") +
-    scale_x_discrete(limits = c(REGION_ORDER, "Replicated", "Module 04\ngate")) +
+    scale_x_discrete(limits = c(REGION_ORDER, "Replicated", ROBUST_COL)) +
     labs(x = NULL, y = NULL, caption = MARK_KEY) +
     guides(fill = guide_legend(ncol = 2)) +
     tile_theme +
@@ -427,7 +438,7 @@ pS <- ggplot(sens, aes(region, label)) +
     scale_fill_manual(values = STATE_FILLS, name = NULL) +
     scale_colour_manual(values = STATE_TEXT, guide = "none") +
     labs(x = NULL, y = NULL,
-         caption = "* FDR < 0.05 within the source module's family") +
+         caption = paste0(FDR_KEY, "   ", PREDICTOR_KEY)) +
     tile_theme +
     ## The scMD facet is one tile wide, so its strip label must be allowed past it.
     theme(strip.text.x = element_text(size = 7.5, face = "bold"),
@@ -440,12 +451,13 @@ legend_note(out_root, FIG_S, "a", paste(
     if (is.null(nf_cap)) "" else nf_cap))
 legend_note(out_root, FIG, "a", paste(
     "Fill: direction and nominal significance in each region; * marks FDR < 0.05",
-    "within the source module's family. Replicated (filled circle): the strict",
-    "cross-region rule, direction consistent and nominal in at least two regions",
-    "with every sensitivity set agreeing. Module 04 gate: regions in which the",
-    "outcome survives every locked sensitivity, over regions required; only a full",
-    "gate licenses a shared-across-regions statement, so H3K9me3 is replicated in",
-    "direction but below Module 04's gate. Caudate LINE/L1 is set aside in",
+    "within the analysis's own FDR family. Rows test relative local genetic",
+    "influence unless another predictor is named. Replicated (filled circle): the",
+    "strict cross-region rule, direction consistent and nominal in at least two",
+    "regions with every sensitivity set agreeing. Robust regions: regions in which",
+    "the association survives every sensitivity analysis, over regions required;",
+    "only a full count licenses a shared-across-regions statement, so H3K9me3 is",
+    "replicated in direction but not robust in every region. Caudate LINE/L1 is set aside in",
     "Module 04 as technically confounded, so both LINE/L1 tests rest on DLPFC and",
     "hippocampus."))
 
