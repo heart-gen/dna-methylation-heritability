@@ -198,19 +198,38 @@ add("- Outside the BH family (contrasts, specificity control, descriptive), per-
 add("")
 add("## 4. CpG meQTL burden and transcription/splicing coupling")
 add("")
-f4b <- src("figure4_meqtl_burden_coupling", "panel_b")
-add("- meQTL burden per SD of rank (quasibinomial): ",
-    per_region(f4b, function(r) paste0(num(r$estimate), " (SE ", num(r$se, 3),
-                                       ", distal-null lambda ",
+f4a <- src("figure4_meqtl_burden_coupling", "panel_a_slopes")
+add("- cis-meQTL burden per SD of relative local genetic influence (quasibinomial): ",
+    per_region(f4a, function(r) paste0(num(r$estimate), " (95% CI ", num(r$lo), "-",
+                                       num(r$hi), ", ", r$interval,
+                                       "; distal-null lambda ",
                                        num(r$genomic_inflation_lambda, 3), ")")),
-    " ", key("figure4_meqtl_burden_coupling", "b"),
+    " ", key("figure4_meqtl_burden_coupling", "a"),
     ". Convergent evidence from the same donors, not independent replication.")
-f4c <- src("figure4_meqtl_burden_coupling", "panel_c")
-fam <- f4c[in_fdr_family %in% c(TRUE, "TRUE")]
+f4b <- src("figure4_meqtl_burden_coupling", "panel_b")
+for (m in unique(f4b$modality)) {
+    d <- f4b[modality == m, .(n = sum(n), n_coupled = sum(n_coupled),
+                              lo = frac[decile == 1], hi = frac[decile == 10]),
+             by = region]
+    add("- Coupled VMRs, ", m, " (descriptive): ",
+        per_region(d, function(r) paste0(int(r$n_coupled), " of ", int(r$n),
+                                         " (decile 1 ", pct(r$lo), ", decile 10 ",
+                                         pct(r$hi), ")")),
+        " ", key("figure4_meqtl_burden_coupling", "b"), ".")
+}
+f4c <- src("figure4_meqtl_burden_coupling", "panel_c_selection")
+add("- Example coupled pairs (", unique(f4c$rule), "): ",
+    paste(sprintf("%s %s with %s, r = %s (FDR %s, n = %s)", f4c$modality, f4c$vmr_id,
+                  f4c$gene_symbol, num(f4c$r), pv(f4c$fdr), f4c$n_donors),
+          collapse = "; "),
+    " ", key("figure4_meqtl_burden_coupling", "c"),
+    ". A correlation in donors, not a regulatory claim.")
+f4d <- src("figure4_meqtl_burden_coupling", "panel_d")
+fam <- f4d[in_fdr_family %in% c(TRUE, "TRUE")]
 add("- Coupling tests in each region's FDR family reaching q < 0.05: ",
     per_region(fam[, .(n_sig = sum(q < 0.05, na.rm = TRUE), n = .N), by = region],
                function(r) paste0(r$n_sig, " of ", r$n)),
-    " ", key("figure4_meqtl_burden_coupling", "c"), ".")
+    " ", key("figure4_meqtl_burden_coupling", "d"), ".")
 cd <- src("figure4_meqtl_burden_coupling", "coupling_decision")
 add("- Permitted claim: \"", unique(cd$permitted_claim), "\"; forbidden: \"",
     unique(cd$forbidden_claim), "\" ", key("figure4_meqtl_burden_coupling_coupling_decision"), ".")
