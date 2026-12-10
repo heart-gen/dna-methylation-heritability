@@ -130,24 +130,24 @@ add("")
 add("Module 02 decision: `", decision_of("02_local_genetic_variance"), "`. The ",
     "endpoint is a within-cell relative rank; no absolute locus PVE and no ",
     "class may be reported.")
-den <- src("figureS_local_control_denominators", "panel_a")
+den <- src("figureS_score_qc", "panel_a")
 add("- Eligible VMRs: ", per_region(den[status == "Eligible"], function(r) int(r$n)),
     "; excluded: ", per_region(den[status == "Excluded"], function(r) int(r$n)),
-    " ", key("figureS_local_control_denominators", "a"), ".")
-f2c <- src("figure2_local_genetic_control", "panel_b")
+    " ", key("figureS_score_qc", "a"), ".")
+f2c <- src("figure2_local_genetic_control", "panel_e")
 add("- Cross-region rank concordance (Spearman, shared VMRs): ",
     paste(sprintf("%s rho %s [%s, %s], n = %s", f2c$pair, num(f2c$rho),
                   num(f2c$lo), num(f2c$hi), int(f2c$n)), collapse = "; "),
-    " ", key("figure2_local_genetic_control", "b"), ". Ordering agreement only; ",
+    " ", key("figure2_local_genetic_control", "e"), ". Ordering agreement only; ",
     "levels are not compared across regions.")
-f2b <- src("figure1_held_out_prediction", "panel_a")
+f2b <- src("figure2_local_genetic_control", "panel_d")
 top <- f2b[as.integer(decile) == max(as.integer(decile))]
 bot <- f2b[as.integer(decile) == min(as.integer(decile))]
 add("- Held-out local SNP prediction (end-to-end out-of-fold R2, Module 03): ",
     "median in the top rank decile ", per_region(top, function(r) num(r$median, 3)),
     "; in the bottom decile ", per_region(bot, function(r) pv(r$median)),
     ", with ", per_region(bot, function(r) paste0(int(r$n_r2_negative), "/", int(r$n))),
-    " negative values retained ", key("figure1_held_out_prediction", "a"), ".")
+    " negative values retained ", key("figure2_local_genetic_control", "d"), ".")
 if (any(registry$figure == "figureS_cis_greml_sensitivity")) {
     cex <- src("figureS_cis_greml_sensitivity", "existence")
     cod <- src("figureS_cis_greml_sensitivity", "panel_b")

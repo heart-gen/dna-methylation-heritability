@@ -50,10 +50,12 @@ log_message "**** Building manuscript figures into ${RUN_ID} ****"
 for COHORT in AA all_individuals; do
     log_message "Catalog figure (both arrays) + catalog-turnover supplement -- ${COHORT}"
     run_r "$HERE/01_figure1_catalog.R" --cohort "$COHORT" --run-id "$RUN_ID"
-
-    log_message "Figure 2, Figure 1b prediction panel, audit and denominator supplements -- ${COHORT}"
-    run_r "$HERE/02_figure2_local_control.R" --cohort "$COHORT" --run-id "$RUN_ID"
 done
+
+# Figure 2 is an AA figure (Modules 03 and 08 ran in that arm only), and the
+# builder reads the all-donor arm itself for Fig. S5, so it runs once.
+log_message "Figure 2 and Fig. S5 (score QC, both arms) -- AA"
+run_r "$HERE/02_figure2_local_control.R" --cohort AA --run-id "$RUN_ID"
 
 # --------------------------------------------------------------- AA only
 # Modules 04-10 have accepted runs for the AA arm only, so Figures 3-5 and the
