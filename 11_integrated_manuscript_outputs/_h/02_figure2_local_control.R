@@ -269,15 +269,27 @@ pEx <- ggplot(ex, aes(y_obs, y_pred)) +
     coord_fixed(xlim = ex_lim, ylim = ex_lim) +
     labs(x = "Observed methylation (adjusted, SD units)",
          y = "Predicted from local\ngenotypes (out-of-fold)") +
-    BASE_THEME + panel_heading("Example VMRs across the gradient") +
+    BASE_THEME + panel_heading("Representative VMRs") +
     theme(panel.spacing.x = unit(6, "pt"))
-legend_note(run_dir, STEM, "a", paste(
-    "Three DLPFC VMRs, one from each of deciles 2, 8 and 10 of relative local",
-    "genetic influence: in each decile, the VMR whose held-out R-squared is",
-    "closest to the decile median (ties broken by distance to the median",
-    "score). Each point is a donor: covariate-adjusted methylation against the",
-    "methylation predicted from local genotypes by a model fitted without that",
-    "donor, averaged over cross-validation repeats. Dashed line, identity."))
+## The legend names each locus (PI, 2026-12-10): coordinates from the vmr_id,
+## hg38 like every catalog coordinate, and the region.
+ex_coord <- function(id) {
+    m <- regmatches(id, regexec("^(chr[^:]+):([0-9]+)-([0-9]+)$", id))[[1]]
+    stopifnot(length(m) == 4L)
+    sprintf("%s:%s\u2013%s", m[2], format(as.numeric(m[3]), big.mark = ","),
+            format(as.numeric(m[4]), big.mark = ","))
+}
+picks[, coord := vapply(vmr_id, ex_coord, "")]
+legend_note(run_dir, STEM, "a", paste0(
+    "Three ", REGION_LABELS[[EX_REGION]], " VMRs (hg38), one from each of deciles ",
+    paste(EX_DECILES, collapse = ", "), " of relative local genetic influence: ",
+    paste(sprintf("%s (decile %d, held-out R-squared %.2f)", picks$coord,
+                  picks$decile, round(picks$r2_pred_oof, 2) + 0), collapse = "; "),
+    ". In each decile, the VMR whose held-out R-squared is closest to the decile ",
+    "median (ties broken by distance to the median score). Each point is a ",
+    "donor: covariate-adjusted methylation against the methylation predicted ",
+    "from local genotypes by a model fitted without that donor, averaged over ",
+    "cross-validation repeats. Dashed line, identity."))
 
 ## ================================================ b. beyond array coverage
 ##
@@ -322,7 +334,7 @@ pCov <- ggplot(cov_long, aes(frac, region, fill = array_platform)) +
     scale_x_continuous(labels = percent_format(accuracy = 1), breaks = c(0, 0.5, 1),
                        limits = c(0, 1), expand = expansion(mult = c(0, 0.04))) +
     labs(x = "Outside array coverage", y = NULL) +
-    BASE_THEME + GRID_X + panel_heading("Beyond array coverage") +
+    BASE_THEME + GRID_X + panel_heading("Methylation array coverage") +
     theme(legend.position = "top", legend.margin = margin(0, 0, -6, 0),
           legend.key.size = unit(0.3, "cm"),
           strip.text.y.right = element_text(angle = -90, face = "bold", size = 8),
@@ -381,7 +393,7 @@ pG <- ggplot(gp, aes(score_decile, estimate, colour = region)) +
     scale_colour_manual(values = REGION_COLORS, guide = "none") +
     scale_x_continuous(breaks = DECILE_BREAKS) +
     labs(x = LAB_SCORE_DECILE, y = "Mean cis-GREML estimate") +
-    BASE_THEME + DECILE_AXIS_THEME + panel_heading("Estimator agreement") +
+    BASE_THEME + DECILE_AXIS_THEME + panel_heading("Agreement with cis-GREML") +
     theme(panel.spacing.x = unit(8, "pt"))
 legend_note(run_dir, STEM, "c", paste(
     "Mean conventional cis-window GREML estimate (GCTA unconstrained REML, FUSION",
@@ -474,6 +486,9 @@ region_pairs <- function(el) {
 ## the score ramp's slate, not a warm ramp that would read as caudate rust, on
 ## a square-root scale: linear, the one dense top-right bin of DLPFC vs
 ## hippocampus washed the ridge out to the ramp's palest end.
+## The score ramp's hue, deepened at both ends for contrast (PI, 2026-12-10):
+## on SCORE_RAMP itself the sparse bins all but vanished into the white.
+DENSITY_RAMP <- c("#D9E0E9", "#9CA3AD", "#2B2E33")
 density_panel <- function(pp) {
     ggplot(pp$loci, aes(rank_x, rank_y)) +
         geom_bin2d(bins = 20) +
@@ -485,7 +500,7 @@ density_panel <- function(pp) {
         ## Two-line strip: the square facets are too narrow for "X vs Y".
         facet_wrap(~ pair, nrow = 1,
                    labeller = as_labeller(function(x) sub(" vs ", " vs\n", x))) +
-        scale_fill_gradientn(colours = SCORE_RAMP, name = "VMRs",
+        scale_fill_gradientn(colours = DENSITY_RAMP, name = "VMRs",
                              transform = "sqrt", breaks = c(10, 100, 300)) +
         scale_x_continuous(breaks = c(0, 0.5, 1), labels = c("0", "0.5", "1"),
                            expand = expansion(0)) +
@@ -499,7 +514,7 @@ density_panel <- function(pp) {
               strip.text = element_text(face = "bold", size = 8.5))
 }
 pairs_aa <- region_pairs(elig)
-pDens <- density_panel(pairs_aa) + panel_heading("Across brain regions")
+pDens <- density_panel(pairs_aa) + panel_heading("Cross-region concordance")
 legend_note(run_dir, STEM, "e", paste(
     "VMRs matched across regions by widest genomic overlap, placed by their",
     "within-region rank of relative local genetic influence in each region, as",
@@ -539,8 +554,10 @@ DG_LO <- 0.6
 stopifnot(all(dg$spearman_score > DG_LO))
 
 pDg <- ggplot(dg, aes(y = region_lab)) +
+    ## A thin guide to the ceiling, not a bar: a wide grey bar read as an
+    ## interval (PI, 2026-12-10). The concordance has no interval here.
     geom_segment(aes(x = DG_LO, xend = reliability_ceiling, yend = region_lab),
-                 colour = "grey88", linewidth = 2.4, lineend = "butt") +
+                 colour = "grey70", linewidth = 0.4, lineend = "butt") +
     geom_point(aes(x = reliability_ceiling), shape = 124, size = 4.2,
                colour = PAL_CHARCOAL) +
     geom_point(aes(x = spearman_score, colour = region_col), size = 2.2) +
@@ -555,14 +572,14 @@ pDg <- ggplot(dg, aes(y = region_lab)) +
     scale_y_discrete(expand = expansion(add = c(0.5, 1))) +
     labs(x = sprintf("Spearman \u03c1, %s vs\n%s donors",
                      GROUP_LABELS[["AA"]], GROUP_LABELS[["EA"]]), y = NULL) +
-    BASE_THEME + panel_heading("Across donor groups") +
+    BASE_THEME + panel_heading("Donor-group concordance") +
     theme(axis.text.y = element_text(size = 7.2, lineheight = 0.9),
           axis.title.x = element_text(size = 8, lineheight = 0.95))
 legend_note(run_dir, STEM, "f", paste0(
     "Spearman correlation between the rankings estimated separately in ",
     GROUP_LABELS[["AA"]], " and ", GROUP_LABELS[["EA"]], " donors on shared ",
     "VMRs (dot), against the analytic reliability ceiling that the two groups' ",
-    "estimation noise permits (bar; Methods, Fig. S10). Concordance only: no ",
+    "estimation noise permits (tick; Methods, Fig. S10). Concordance only: no ",
     "ancestry effect is estimated."))
 
 ## ------------------------------------------------------------ assemble Fig 2
