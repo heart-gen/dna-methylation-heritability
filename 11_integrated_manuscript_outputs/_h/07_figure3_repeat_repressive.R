@@ -181,8 +181,9 @@ prep <- function(dt) {
 ##   supported   filled point, significance stars;
 ##   below_gate  open point, no stars -- estimated, not counted;
 ##   set_aside   faded, with a cross -- outside the claim denominator.
-## Outcomes outside the primary family carry `other`: drawn filled, never
-## starred, because they have no q.
+## Outcomes outside the primary family carry `other` and are drawn filled.
+## Panel a stars the active-chromatin contrasts from a q computed in this
+## builder (see there); the control and descriptive rows are never starred.
 stopifnot(all(regions %in% names(claims)))
 region_status <- function(outcome, region_key) {
     sup <- mapply(function(o, r) isTRUE(as.logical(claims[outcome == o][[r]])),
@@ -207,17 +208,37 @@ FIGS_SENS <- paste0("figureS_chromatin_sensitivity",
 ## contrasts were two forests on two axes, which hid the result the figure is
 ## about -- the same rank runs one way for quiescent and repeat-rich chromatin
 ## and the other way for active chromatin. They now share one axis. Role is
-## still carried, never flattened: each role is its own facet, named in its
-## strip, and only the primary family is starred, because only it has a q.
-## The outcomes do not share an error rate and the panel does not imply that
-## they do.
+## still carried, never flattened: each role is its own facet, and each
+## starred family is adjusted on its own. The outcomes do not share an error
+## rate and the panel does not imply that they do.
 OTHER <- c("accessible_frac", "atac_union_frac", "h3k27ac_frac", "h3k27me3_frac",
            "bivalent_frac")
 fa <- assoc[analysis_set == "primary" & predictor == PREDICTOR &
             outcome %in% c(BH_FAMILY, OTHER)]
 fa[, status := region_status(outcome, region)]
 fa <- prep(fa)
-fa[, stars := fifelse(status == "supported", sig_stars(q), "")]
+## Active-chromatin stars (PI, 2026-12-10). Module 04 adjusts only the
+## primary family, by BH within each region over its three outcomes, and keeps
+## a nominal HC3 p for every other outcome. The three active-chromatin
+## contrasts are adjusted here the same way, as a family of their own, and the
+## procedure must first reproduce the primary family's stored q. Their stars
+## do not depend on that choice: a Bonferroni over all 24 fits in the panel
+## gives the same stars, and the build stops if it ever does not. The H3K27me3
+## control and the descriptive bivalent state stay unstarred.
+ACTIVE <- c("accessible_frac", "atac_union_frac", "h3k27ac_frac")
+stopifnot(all(ACTIVE %in% OTHER), all(is.na(fa[outcome %in% ACTIVE, q])))
+q_chk <- fa[outcome %in% BH_FAMILY, .(q, q_fig = p.adjust(p, "BH")), by = region]
+if (!q_chk[, all(abs(q_fig - q) <= 1e-9 * q)]) {
+    stop("BH within region no longer reproduces Module 04's primary-family q; ",
+         "the active-chromatin q would not be computed the same way.")
+}
+fa[outcome %in% ACTIVE, q := p.adjust(p, "BH"), by = region]
+fa[, q_source := fifelse(outcome %in% BH_FAMILY, "module_04",
+                 fifelse(outcome %in% ACTIVE, "figure_bh_active_family",
+                         NA_character_))]
+fa[, stars := fifelse(status == "supported" | outcome %in% ACTIVE,
+                      sig_stars(q), "")]
+stopifnot(fa[outcome %in% ACTIVE, all(stars == sig_stars(pmin(1, p * nrow(fa))))])
 fa[, mark := fifelse(status == "set_aside", "\u2715", "")]
 ## Strips name the biology, not the testing family (PI, 2026-12-10). The
 ## H3K27me3 control and the descriptive bivalent state keep facets of their
@@ -232,8 +253,8 @@ fa[, role := factor(ROLE_LABELS[outcome_role], levels = unique(unname(ROLE_LABEL
 if (anyNA(fa$role)) stop("Unlabelled Module 04 outcome_role in panel a: ",
                          paste(unique(fa[is.na(role), outcome_role]), collapse = ", "))
 stopifnot(nrow(fa) == 3L * length(c(BH_FAMILY, OTHER)))
-## The figure may not star anything the claim table does not support.
-stopifnot(fa[stars != "", all(status == "supported")])
+## The figure may not star a primary outcome the claim table does not support.
+stopifnot(fa[stars != "", all(status == "supported" | outcome %in% ACTIVE)])
 stopifnot(identical(fa[status == "set_aside", as.character(region)],
                     unname(REGION_LABELS[SET_ASIDE])))
 
@@ -287,10 +308,12 @@ legend_note(run_dir, FIG3, "a", paste0(
     "caudate H3K9me3, not robust to the high-mappability and cell-composition ",
     "analyses. Faded with a cross: caudate LINE/L1, not interpreted because ",
     "GC-dependent coverage in the caudate batch is related to the score; not a ",
-    "null result. The active-chromatin contrasts, the H3K27me3 (Polycomb) ",
-    "specificity control and the descriptive bivalent state are outside the ",
-    "primary family, each in its own block, and are not starred; the last two ",
-    "blocks carry no label in the artwork."))
+    "null result. The active-chromatin contrasts are a separate family: their ",
+    "stars give q from BH adjustment within each region over the three ",
+    "active-chromatin annotations, the procedure used for the primary family. ",
+    "The H3K27me3 (Polycomb) specificity control and the descriptive bivalent ",
+    "state are outside both families, each in its own block, and are not ",
+    "starred; these two blocks carry no label in the artwork."))
 
 ## --------------------------------------------- decile profiles, panels b and c
 ##
@@ -565,7 +588,7 @@ sd <- function(dt, nm, tbl, filt, runs = runs_used, stem = STEM) {
 KEEP <- c("outcome", "outcome_role", "region", "analysis_set", "predictor",
           "n", "n_fitted", "estimate", "se", "z", "p", "q")
 
-sd(fa[, c(KEEP, "status"), with = FALSE], "panel_a", TBL,
+sd(fa[, c(KEEP, "q_source", "status"), with = FALSE], "panel_a", TBL,
    paste0("analysis_set == 'primary'; predictor == '", PREDICTOR,
           "'; the primary family (quiescent_frac, h3k9me3_frac, line_l1_frac) ",
           "and the outcomes outside it (complementary contrasts, specificity ",
@@ -574,8 +597,12 @@ sd(fa[, c(KEEP, "status"), with = FALSE], "panel_a", TBL,
           "supported (starred), below_gate (not robust to every sensitivity ",
           "analysis in that region; not starred, not counted), set_aside (caudate ",
           "LINE/L1, technically confounded and excluded from the claim ",
-          "denominator, NOT a null result); other = outside the primary family, ",
-          "no q, never starred."))
+          "denominator, NOT a null result); other = outside the primary family. ",
+          "q_source names where q comes from: module_04 for the primary family; ",
+          "figure_bh_active_family for accessible_frac, atac_union_frac and ",
+          "h3k27ac_frac, BH within region over those three, computed by this ",
+          "script from Module 04's p (starred); none for the specificity control ",
+          "and the descriptive state (never starred)."))
 sd(grad_b, "panel_b", "results/vmr-features.tsv",
    paste0("all VMRs with a finite overlap fraction; deciles of ",
           "local_snp_contribution_score; mean fraction of VMR length overlapping ",
