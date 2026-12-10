@@ -1,13 +1,14 @@
-#### 11 / Figure 4c: per-donor values for the two coupling examples ####
+#### 11 / Figure 4c and Fig. S9c: per-donor values for the coupling examples ####
 ##
 ## The reviewer asked Figure 4 to show what "coupled" means at real loci: one
 ## VMR-expression pair and one VMR-splicing pair, each as a scatter of donors.
 ## Module 07 stored the pair statistics (r, p, FDR) but not the per-donor
-## residuals they came from, so this step recomputes them for the two chosen
-## pairs only, with Module 07's own residualisation, and writes them to the run's
-## tables/ for 08_figure4_meqtl_coupling.R to draw.
+## residuals they came from, so this step recomputes them for the chosen pairs
+## only, with Module 07's own residualisation, and writes them to the run's
+## tables/ for 08_figure4_meqtl_coupling.R (Figure 4c) and
+## 11_supplementary_figures.R (Fig. S9c) to draw.
 ##
-## The rule, fixed here and stated in the legend:
+## The rule, fixed here and stated in the legends:
 ##   * DLPFC, as in Figure 2a: caudate is confounded with sequencing batch.
 ##   * VMRs in the top decile of relative local genetic influence.
 ##   * Among that decile's pairs significant at Module 07's pair-level FDR
@@ -16,6 +17,16 @@
 ##     by vmr_id, then feature_id). A typical coupled pair, not the strongest.
 ##     The protein-coding filter was added after the unfiltered rule picked two
 ##     unnamed lncRNAs: a figure example has to name a gene a reader can look up.
+##
+## Two example sets (PI, 2026-12-10):
+##   main        Figure 4c. VMRs in the extended MHC are excluded first, using
+##               the project's own bounds (config/gwas_negative_controls.yml
+##               locus_rule.exclude_regions_hg38). RNA-seq quantification of HLA
+##               genes depends on the donor's alleles, and 38 of the 91 candidate
+##               expression pairs lie there, so the MHC would otherwise supply
+##               the main figure's example.
+##   supplement  Fig. S9c. The same rule with the MHC kept, which the first
+##               draft showed in Figure 4c (HLA-C expression, ZNF419 splicing).
 ##
 ## THE GATE. The recomputed correlation must equal the r Module 07 stored for the
 ## pair (to 1e-8), and the donor count and residual df must match. If they do
@@ -27,8 +38,9 @@
 ## methylation and a transcript feature. It is not evidence that methylation
 ## regulates the gene (Module 07's forbidden claim).
 ##
-## Memory: the DLPFC PSI object is 555 MB compressed; run under SLURM (the
-## Module 11 job), not on a login node.
+## Memory: the DLPFC PSI object is 555 MB compressed (about 4.6 GB peak); run
+## under SLURM (the Module 11 job), not on a login node. Each assay is loaded
+## once, however many pairs it serves.
 ##
 ## Usage:
 ##   Rscript 08a_figure4_coupling_examples.R --cohort AA --run-id fig-all-YYYYMMDD
@@ -96,6 +108,20 @@ score <- score[local_genetic_control_eligible == TRUE,
                .(vmr_id, score = local_snp_contribution_score)]
 score[, decile := as.integer(cut(score, breaks = seq(0, 1, 0.1), labels = 1:10,
                                  include.lowest = TRUE))]
+## The extended MHC, as the project defines it for the GWAS negative controls.
+MHC <- rbindlist(load_config("gwas_negative_controls")$locus_rule$exclude_regions_hg38)
+stopifnot(nrow(MHC) >= 1L, all(c("chrom", "start", "end") %in% names(MHC)))
+in_mhc <- function(vmr_id) {
+    m <- data.table::tstrsplit(vmr_id, "[:-]", type.convert = TRUE)
+    hit <- logical(length(vmr_id))
+    for (i in seq_len(nrow(MHC))) {
+        hit <- hit | (m[[1]] == MHC$chrom[i] & m[[3]] >= MHC$start[i] &
+                      m[[2]] <= MHC$end[i])
+    }
+    hit
+}
+EXAMPLE_SETS <- c(main = TRUE, supplement = FALSE)   # exclude the MHC?
+
 picks <- rbindlist(lapply(MODALITIES, function(m) {
     p <- fread(file.path(tsc_dir, "results", paste0(m, "-pair-associations.tsv.gz")))
     p <- merge(p, score, by = "vmr_id")
@@ -104,13 +130,21 @@ picks <- rbindlist(lapply(MODALITIES, function(m) {
     p[, gene_biotype := gene_ann$gene_biotype[match(gene_id, gene_ann$gene_id)]]
     if (anyNA(p$gene_biotype)) stop(sum(is.na(p$gene_biotype)), " ", m,
                                     " pairs name a gene absent from the annotation.")
-    n_sig <- p[decile == EX_DECILE & fdr < FDR_T, .N]
-    cand <- p[decile == EX_DECILE & fdr < FDR_T & gene_biotype == "protein_coding"]
-    if (nrow(cand) == 0) stop("No significant ", m, " pair in decile ", EX_DECILE, ".")
-    setorder(cand, fdr, vmr_id, feature_id)
-    k <- ceiling(nrow(cand) / 2)
-    cand[k][, `:=`(modality = m, n_significant = n_sig, n_candidates = nrow(cand),
-                   pick_index = k)][]
+    p[, mhc := in_mhc(vmr_id)]
+    sig <- p[decile == EX_DECILE & fdr < FDR_T]
+    rbindlist(lapply(names(EXAMPLE_SETS), function(set) {
+        cand <- sig[gene_biotype == "protein_coding"]
+        n_pc <- nrow(cand)
+        if (EXAMPLE_SETS[[set]]) cand <- cand[mhc == FALSE]
+        if (nrow(cand) == 0) stop("No ", set, " candidate ", m, " pair in decile ",
+                                  EX_DECILE, ".")
+        setorder(cand, fdr, vmr_id, feature_id)
+        k <- ceiling(nrow(cand) / 2)
+        cand[k][, `:=`(example_set = set, modality = m, exclude_mhc = EXAMPLE_SETS[[set]],
+                       n_significant = nrow(sig), n_protein_coding = n_pc,
+                       n_protein_coding_mhc = sig[gene_biotype == "protein_coding", sum(mhc)],
+                       n_candidates = nrow(cand), pick_index = k)][]
+    }))
 }), fill = TRUE)
 
 ## --------------------------------------------- Module 07's covariate side
@@ -159,9 +193,10 @@ read_phen <- function(vid) {
     d[, .(sample_id = as.character(sample_id), meth = as.numeric(meth))]
 }
 
-## ---------------------------------------------------- one pair, reproduced
-reproduce <- function(pk) {
-    m <- pk$modality
+## ------------------------------------------------ the pairs, reproduced
+## One modality at a time: its assay, donor set and covariate projection are
+## built once and serve every pair of that modality.
+reproduce_modality <- function(m, pks) {
     assay_kind <- ts$modalities[[m]]$assay
     rse <- load_assay_rse(file.path(V2_ROOT, ts$assay_files[[assay_kind]][[region]]))
     psi_map <- if (identical(assay_kind, "psi")) {
@@ -177,22 +212,6 @@ reproduce <- function(pk) {
     colnames(rse) <- cd$sample_id
     full_lib <- if (assay_kind == "gene") colSums(assay(rse, 1L)) else NULL
 
-    row <- if (identical(assay_kind, "psi")) {
-        psi_resolve_rows(psi_map, pk$feature_id, "Figure 4 example")
-    } else {
-        gene_resolve_rows(rse, pk$feature_id, "Figure 4 example")
-    }
-    y <- as.numeric(assay(rse, 1L)[row, ])
-    names(y) <- colnames(rse)
-    label <- if (identical(assay_kind, "psi")) {
-        ev <- psi_map[psi_uid == row]
-        list(event_type = ev$event_type, gene_id = ev$gene_id)
-    } else list(event_type = NA_character_, gene_id = pk$feature_id)
-    if (identical(assay_kind, "gene")) {
-        lib <- full_lib[names(y)]
-        y <- log2(y / lib * 1e6 + 1)
-    }
-
     ## The donor set: assay x covariates x the union of donors over every VMR
     ## the run linked for this modality, then complete covariates -- as stage 02.
     links <- fread(file.path(tsc_dir, "links", paste0(m, "-links.tsv.gz")))
@@ -200,7 +219,7 @@ reproduce <- function(pk) {
     phen_list <- phen_list[!vapply(phen_list, is.null, logical(1))]
     covs <- covariates_for(cd)
     donors <- Reduce(intersect, list(
-        names(y), covs$sample_id,
+        colnames(rse), covs$sample_id,
         Reduce(union, lapply(phen_list, function(d) d$sample_id))))
     covs <- covs[sample_id %in% donors]
     covs <- covs[complete.cases(covs)]
@@ -209,46 +228,72 @@ reproduce <- function(pk) {
     covs <- covs[J(donors)]
     X <- model.matrix(~ ., data = as.data.frame(covs[, -"sample_id"]))
     qr_x <- qr(X)
-    meth <- read_phen(pk$vmr_id)
-    setkey(meth, sample_id)
-    mv <- meth[J(donors)]$meth
-    if (anyNA(mv) || anyNA(y[donors])) stop("Missing values for ", pk$vmr_id, " / ", pk$feature_id)
-    y_res <- qr.resid(qr_x, y[donors])
-    m_res <- qr.resid(qr_x, mv)
-    r <- sum(y_res * m_res) / sqrt(sum(y_res^2) * sum(m_res^2))
     df <- length(donors) - qr_x$rank - 1L
-    if (abs(r - pk$r) > R_TOL || length(donors) != pk$n || df != pk$df) {
-        stop("The ", m, " example does not reproduce Module 07: r ", r, " vs ",
-             pk$r, ", n ", length(donors), " vs ", pk$n, ", df ", df, " vs ", pk$df,
-             ". It is not drawn.")
-    }
-    message("[gate] ", m, " ", pk$vmr_id, " x ", pk$feature_id, ": r reproduces (",
-            sprintf("%.10f", r), " vs ", sprintf("%.10f", pk$r), "), n ",
-            length(donors), ", df ", df)
-    gid <- label$gene_id
-    symbol <- gene_ann$gene_name[match(gid, gene_ann$gene_id)]
-    if (is.na(symbol) || !nzchar(symbol)) stop("No gene name for ", gid, ".")
-    list(points = data.table(modality = m, vmr_id = pk$vmr_id, feature_id = pk$feature_id,
-                             donor = donors,
-                             methylation_resid_z = m_res / stats::sd(m_res),
-                             feature_resid_z = y_res / stats::sd(y_res)),
-         meta = data.table(modality = m, r_recomputed = r, n_donors = length(donors),
-                           df_recomputed = df, event_type = label$event_type,
-                           gene_id = gid, gene_symbol = symbol))
+
+    lapply(seq_len(nrow(pks)), function(i) {
+        pk <- pks[i]
+        row <- if (identical(assay_kind, "psi")) {
+            psi_resolve_rows(psi_map, pk$feature_id, "coupling example")
+        } else {
+            gene_resolve_rows(rse, pk$feature_id, "coupling example")
+        }
+        y <- as.numeric(assay(rse, 1L)[row, ])
+        names(y) <- colnames(rse)
+        label <- if (identical(assay_kind, "psi")) {
+            ev <- psi_map[psi_uid == row]
+            list(event_type = ev$event_type, gene_id = ev$gene_id)
+        } else list(event_type = NA_character_, gene_id = pk$feature_id)
+        if (identical(assay_kind, "gene")) y <- log2(y / full_lib[names(y)] * 1e6 + 1)
+        meth <- read_phen(pk$vmr_id)
+        setkey(meth, sample_id)
+        mv <- meth[J(donors)]$meth
+        if (anyNA(mv) || anyNA(y[donors])) {
+            stop("Missing values for ", pk$vmr_id, " / ", pk$feature_id)
+        }
+        y_res <- qr.resid(qr_x, y[donors])
+        m_res <- qr.resid(qr_x, mv)
+        r <- sum(y_res * m_res) / sqrt(sum(y_res^2) * sum(m_res^2))
+        if (abs(r - pk$r) > R_TOL || length(donors) != pk$n || df != pk$df) {
+            stop("The ", pk$example_set, " ", m, " example does not reproduce Module 07: r ",
+                 r, " vs ", pk$r, ", n ", length(donors), " vs ", pk$n, ", df ", df,
+                 " vs ", pk$df, ". It is not drawn.")
+        }
+        message("[gate] ", pk$example_set, " ", m, " ", pk$vmr_id, " x ", pk$feature_id,
+                ": r reproduces (", sprintf("%.10f", r), " vs ", sprintf("%.10f", pk$r),
+                "), n ", length(donors), ", df ", df)
+        gid <- label$gene_id
+        symbol <- gene_ann$gene_name[match(gid, gene_ann$gene_id)]
+        if (is.na(symbol) || !nzchar(symbol)) stop("No gene name for ", gid, ".")
+        key <- list(example_set = pk$example_set, modality = m)
+        list(points = data.table(as.data.table(key), vmr_id = pk$vmr_id,
+                                 feature_id = pk$feature_id, donor = donors,
+                                 methylation_resid_z = m_res / stats::sd(m_res),
+                                 feature_resid_z = y_res / stats::sd(y_res)),
+             meta = data.table(as.data.table(key), r_recomputed = r,
+                               n_donors = length(donors), df_recomputed = df,
+                               event_type = label$event_type, gene_id = gid,
+                               gene_symbol = symbol))
+    })
 }
 
-res <- lapply(seq_len(nrow(picks)), function(i) reproduce(picks[i]))
+res <- unlist(lapply(MODALITIES, function(m) reproduce_modality(m, picks[modality == m])),
+              recursive = FALSE)
 pts <- rbindlist(lapply(res, `[[`, "points"))
 meta <- rbindlist(lapply(res, `[[`, "meta"))
 ## Donors are indexed, never named, in anything this run writes.
 pts[, donor_index := match(donor, sort(unique(donor)))]
 pts[, donor := NULL]
-sel <- merge(picks[, .(modality, vmr_id, feature_id, distance, r, p, fdr, n, df, score,
-                       decile, n_significant, n_candidates, pick_index)],
-             meta, by = "modality")
+sel <- merge(picks[, .(example_set, modality, exclude_mhc, vmr_id, feature_id, distance,
+                       r, p, fdr, n, df, score, decile, n_significant, n_protein_coding,
+                       n_protein_coding_mhc, n_candidates, pick_index)],
+             meta, by = c("example_set", "modality"))
+stopifnot(nrow(sel) == length(EXAMPLE_SETS) * length(MODALITIES))
 sel[, `:=`(region = region, source_run_id = paste(LGV, TSC, sep = ";"),
+           mhc_hg38 = paste(sprintf("%s:%d-%d", MHC$chrom, MHC$start, MHC$end),
+                            collapse = ";"),
            rule = paste0(region, ", decile ", EX_DECILE, ", median FDR among ",
                          "protein-coding pairs with fdr < ", FDR_T,
+                         fifelse(exclude_mhc, ", extended MHC excluded", ""),
                          " (ties by vmr_id, feature_id)"))]
 write_atomic(pts, file.path(tab_dir, "figure4-coupling-examples.tsv"))
 write_atomic(sel, file.path(tab_dir, "figure4-coupling-examples-selection.tsv"))

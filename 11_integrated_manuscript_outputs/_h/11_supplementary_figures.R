@@ -27,6 +27,8 @@ source(file.path(V2_ROOT, "11_integrated_manuscript_outputs", "_h",
                  "00_figure_theme.R"))
 source(file.path(V2_ROOT, "11_integrated_manuscript_outputs", "_h",
                  "00_nongenetic_panels.R"))
+source(file.path(V2_ROOT, "11_integrated_manuscript_outputs", "_h",
+                 "00_coupling_examples.R"))
 
 suppressPackageStartupMessages({
     library(patchwork)
@@ -1051,9 +1053,39 @@ legend_note(run_dir, S5, "b", paste(
     "genes (the enrichment universe). Pooled: the three regions' links together,",
     "with the null permuted within region."))
 
-save_figure((pAbcA | pAbcB) + plot_layout(widths = c(1.3, 1)) +
+## ------------------------- c. the coupling examples with the MHC kept
+## PI, 2026-12-10: Figure 4c's first draft drew the median-FDR protein-coding
+## pairs with the extended MHC kept (HLA-C expression, ZNF419 splicing). Figure
+## 4c now excludes the MHC, and these pairs are reported here instead. 08a
+## writes both sets; 00_coupling_examples.R reads, checks and draws them.
+LGV_EX <- vapply(regions, function(r)
+    require_accepted_upstream("02_local_genetic_variance", cohort, r)$run_id,
+    character(1))
+egs <- read_coupling_examples(run_dir, "supplement", LGV_EX, TSC)
+stopifnot(!any(egs$sel$exclude_mhc))
+pAbcC <- coupling_example_plot(egs) + NO_TITLES
+egs_n <- egs$sel[match(names(COUPLING_MODALITIES), modality)]
+legend_note(run_dir, S5, "c", paste0(
+    "The coupled pairs Figure 4c's rule picks when the extended MHC (",
+    coupling_mhc_text(egs$sel), ") is not excluded: ",
+    coupling_example_pairs_text(egs$sel), ". Among the ",
+    REGION_LABELS[[egs$region]], " top-decile pairs significant at FDR < 0.05 ",
+    "with a protein-coding gene, ",
+    sprintf("%d of %d expression and %d of %d splicing pairs",
+            egs_n$n_protein_coding_mhc[1], egs_n$n_protein_coding[1],
+            egs_n$n_protein_coding_mhc[2], egs_n$n_protein_coding[2]),
+    " lie in the extended MHC, where RNA-seq quantification of HLA genes depends ",
+    "on the donor's alleles, so Figure 4c shows the pairs chosen outside it. n = ",
+    egs_n$n_donors[1], " donors. ", COUPLING_DONOR_TEXT))
+
+## The examples sit under the heatmap and violins, at half width: two square
+## facets need no more.
+s9_top <- (pAbcA | pAbcB) + plot_layout(widths = c(1.3, 1))
+s9_bot <- (pAbcC | plot_spacer()) + plot_layout(widths = c(1.25, 1))
+s9_top_h <- max(4.2, 1.6 + 0.16 * nrow(hm))
+save_figure((free(s9_top) / free(s9_bot)) + plot_layout(heights = c(s9_top_h, 2.6)) +
                 fig_tags() & TAG_THEME,
-            S5, width = FIG_WIDTH_FULL, height = max(4.2, 1.6 + 0.16 * nrow(hm)),
+            S5, width = FIG_WIDTH_FULL, height = s9_top_h + 2.6,
             fig_dir = fig_dir)
 
 write_source_data(hmd[, .(cell, collection, gs_name, n_genes_in_set, n_genes_universe,
@@ -1070,6 +1102,14 @@ write_source_data(abc_gene[, .(cell, gene_id, gene_name, n_vmrs_linked, n_region
                   paste0(S5, "_panel_b"), unname(TSC),
                   "07: _m/combined/abc-target-gene-scores-{cohort}.tsv", SCRIPT,
                   "all ABC-linked genes per cell", data_dir)
+write_source_data(egs$ex, paste0(S5, "_panel_c"), unname(c(LGV_EX, TSC)),
+                  "this run: tables/figure4-coupling-examples.tsv (08a)", SCRIPT,
+                  "example_set == 'supplement' (extended MHC kept); per-donor covariate-residualised values, scaled to unit SD; donors indexed",
+                  data_dir)
+write_source_data(egs$sel, paste0(S5, "_panel_c_selection"), unname(c(LGV_EX, TSC)),
+                  "this run: tables/figure4-coupling-examples-selection.tsv (08a)", SCRIPT,
+                  "example_set == 'supplement'; the selection rule and Module 07's pair statistics, with the recomputed r",
+                  data_dir)
 write_source_data(abc_dec[, .(cell, collection, n_sets_tested, n_sets_q_lt_alpha,
                               n_sets_higher, n_sets_lower, min_q, n_genes_universe,
                               n_vmrs_universe, reading)],

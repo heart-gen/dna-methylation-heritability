@@ -130,7 +130,7 @@ reacceptance, which is how Figure 2 once shipped on a retired run.
 | `figureS_aging_axis` | **a** primary age gradient, signed-test-only where the magnitude gate withholds a proportion **b** gating sensitivities, verdict derived from the run | 09b |
 | `figureS_environmental_axis` | stage B gradients; magnitude gate and the undetermined DLPFC FDR call rendered on the panel | 10 |
 | `figureS_schizophrenia_application` | three rows (2026-12-10): **a** the axis depletion **b** locus evidence tiers **c** psychiatric vs other traits **d** annotation × mappability-arm rho matrix **e** trait estimates by GWAS category. The prioritized-loci grid ships as source data only (`_prioritized_loci`) | 09 |
-| `figureS_abc_target_enrichment` | PI amendment 2026-10-22 (Module 07 stage 09): **a** MSigDB sets separated along the gradient by their ABC target genes (VMR-permutation test, tile = set mean z minus universe, stars = q) **b** gene-score distributions per cell. Exploratory, supplement-only; reads `07/_m/combined/abc-target-*` | 07 |
+| `figureS_abc_target_enrichment` | PI amendment 2026-10-22 (Module 07 stage 09): **a** MSigDB sets separated along the gradient by their ABC target genes (VMR-permutation test, tile = set mean z minus universe, stars = q) **b** gene-score distributions per cell. Exploratory, supplement-only; reads `07/_m/combined/abc-target-*` **c** (2026-12-10) the coupling examples Figure 4c's rule picks with the extended MHC kept (HLA-C expression, ZNF419 splicing), from 08a's `supplement` set | 07 |
 | `table1_cohort` (`.tsv`, `.tex`) | donor demographics, both arms x three regions | 01 |
 | `figureS_ancestry_pcs`, `figureS_sample_integrity` | genotype PCs over 1000 Genomes; cross-region swap screen | 01 |
 | `manuscript-number-registry.tsv` | every citable number -> panel, run, table, column, filter. **This is Supplementary Data 14** | all of the above |
@@ -290,26 +290,40 @@ by the PI on 2026-10-06; running Module 03 on the pooled arm was not requested.
 ## Figure 4c's example pairs are recomputed and gated (2026-12-10)
 
 Module 07 stores pair statistics (r, p, FDR) but not the per-donor residuals
-behind them, so `_h/08a_figure4_coupling_examples.R` recomputes the two pairs
-Figure 4c draws and writes them to the run's `tables/`. It reads Module 07's
-helpers and config from the accepted run's own `code/` snapshot and repeats
-stage 02's donor set and covariate residualisation. It then **stops unless each
-pair's recomputed r, donor count and residual df equal Module 07's stored row**
-(r to 1e-8). The builder stops if the tables are missing, so the figure cannot
-render with an example that did not reproduce. On 2026-12-10 both reproduced
-to ten decimals (n = 118, df = 103).
+behind them, so `_h/08a_figure4_coupling_examples.R` recomputes the pairs that
+Figure 4c and Fig. S9c draw and writes them to the run's `tables/`. It reads
+Module 07's helpers and config from the accepted run's own `code/` snapshot
+and repeats stage 02's donor set and covariate residualisation. It then **stops
+unless each pair's recomputed r, donor count and residual df equal Module 07's
+stored row** (r to 1e-8). Both builders stop if the tables are missing, so
+neither figure can render with an example that did not reproduce. On
+2026-12-10 all four pairs reproduced to ten decimals (n = 118, df = 103).
+`_h/00_coupling_examples.R` holds the reading, checks, scatter and legend text
+the two builders share.
 
 - The rule is fixed in code. In DLPFC (caudate is confounded with batch),
   among top-decile pairs significant at the pair-level FDR, it takes the pair
-  with the median FDR, ties broken by IDs. The unfiltered rule picked two
-  unnamed lncRNAs, so candidates are now limited to protein-coding genes
-  (GENCODE biotype from the annotation beside the region's gene assay; for a
-  splicing event, the gene it belongs to). This picks HLA-C expression and a
-  ZNF419 alternative 3' splice site.
-- The step loads the DLPFC PSI object (555 MB compressed, about 4.6 GB peak)
-  and runs inside the figure job, before `08_figure4_meqtl_coupling.R`. Don't
-  run it on a login node.
-- Donors are indexed, never named, in what it writes. The legend states that a
+  with the median FDR, ties broken by IDs.
+  - Candidates are limited to protein-coding genes: GENCODE biotype from the
+    annotation beside the region's gene assay, and for a splicing event, the
+    gene it belongs to. The unfiltered rule had picked two unnamed lncRNAs.
+- There are two example sets (PI, 2026-12-10). `main`, drawn as Figure 4c,
+  first excludes the extended MHC, using the project's bounds in
+  `config/gwas_negative_controls.yml` (`locus_rule.exclude_regions_hg38`,
+  chr6:25–34 Mb). It picks FIGNL1 expression and an RSRC2 skipped exon.
+  `supplement`, drawn as Fig. S9c, keeps the MHC and picks HLA-C expression
+  and a ZNF419 alternative 3' site.
+  - The MHC is excluded from the main figure for two reasons. RNA-seq
+    quantification of HLA genes depends on the donor's alleles. And 38 of the
+    91 protein-coding candidate expression pairs lie in the MHC, so without
+    the exclusion it supplies the main example. The classical MHC
+    (28.5–33.5 Mb) gives the same picks.
+- The step loads each RNA assay once; the DLPFC PSI object (555 MB compressed)
+  sets the peak at about 4.7 GB, and the job takes about 3 minutes. It runs
+  inside the figure job, before `08_figure4_meqtl_coupling.R` and
+  `11_supplementary_figures.R`. Don't run it on a login node, and don't edit it
+  while a job is running it: R reads a script as it executes.
+- Donors are indexed, never named, in what it writes. Both legends state that a
   coupled pair is a correlation in donors, not evidence that methylation
   regulates the gene (Module 07's forbidden claim).
 

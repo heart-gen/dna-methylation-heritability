@@ -66,9 +66,10 @@ log_message "Figure 3: repeat and repressive chromatin (Module 04) -- AA"
 run_r "$HERE/07_figure3_repeat_repressive.R" --cohort AA --run-id "$RUN_ID"
 
 log_message "Figure 4: meQTL burden and coupling (Modules 05, 07) -- AA"
-# 08a recomputes Figure 4c's two example pairs from the RNA assays and stops
-# unless each reproduces Module 07's stored correlation; 08 reads its tables/.
-# It loads the DLPFC PSI object, the largest read in this job (see --mem).
+# 08a recomputes the coupling examples (Figure 4c, Fig. S9c) from the RNA
+# assays and stops unless each reproduces Module 07's stored correlation; 08 and
+# 11_supplementary_figures.R read its tables/. It loads the DLPFC PSI object,
+# the largest read in this job (about 4.7 GB of the 32G --mem).
 run_r "$HERE/08a_figure4_coupling_examples.R" --cohort AA --run-id "$RUN_ID"
 run_r "$HERE/08_figure4_meqtl_coupling.R" --cohort AA --run-id "$RUN_ID"
 

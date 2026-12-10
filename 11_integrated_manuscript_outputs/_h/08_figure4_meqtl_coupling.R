@@ -10,8 +10,9 @@
 ##   b  coupled VMRs across the gradient: the fraction of tested VMRs coupled to
 ##      a local gene (expression) or splicing event, by decile and region, with
 ##      n coupled / N printed; it replaces the old coupled-VMR count bars
-##   c  two coupled VMRs, one per modality, drawn as donors: covariate-adjusted
-##      methylation against adjusted expression or PSI. The per-donor values
+##   c  two coupled VMRs, one per modality and outside the extended MHC, drawn
+##      as donors: covariate-adjusted methylation against adjusted expression or
+##      PSI (the MHC-inclusive pairs are Fig. S9c). The per-donor values
 ##      come from 08a_figure4_coupling_examples.R, which recomputes each pair
 ##      with Module 07's residualisation and stops unless it reproduces Module
 ##      07's stored correlation
@@ -45,6 +46,8 @@
 source(file.path(Sys.getenv("V2_REPO_ROOT", "."), "00_shared", "load.R"))
 source(file.path(V2_ROOT, "11_integrated_manuscript_outputs", "_h",
                  "00_figure_theme.R"))
+source(file.path(V2_ROOT, "11_integrated_manuscript_outputs", "_h",
+                 "00_coupling_examples.R"))
 
 suppressPackageStartupMessages({
     library(patchwork)
@@ -292,102 +295,26 @@ legend_note(run_dir, STEM, "b", paste(
 
 ## ---------------------------------------------------- c. two coupled VMRs
 ##
-## Written by 08a_figure4_coupling_examples.R into this run's tables/. 08a
-## stops unless each pair reproduces Module 07's stored r, n and df, so a file
-## here is a reproduced example; its absence means 08a did not run, and this
-## builder stops rather than draw the figure without the panel.
-ex_f  <- file.path(run_dir, "tables", "figure4-coupling-examples.tsv")
-sel_f <- file.path(run_dir, "tables", "figure4-coupling-examples-selection.tsv")
-if (!file.exists(ex_f) || !file.exists(sel_f)) {
-    stop("No coupling examples in ", dirname(ex_f), "; run ",
-         "08a_figure4_coupling_examples.R for this run first.")
-}
-ex  <- fread(ex_f)
-sel <- fread(sel_f)
-stopifnot(setequal(sel$modality, names(MODALITY_LABELS)),
-          all(abs(sel$r_recomputed - sel$r) < 1e-8))
-ex_region <- unique(sel$region)
-stopifnot(length(ex_region) == 1L, ex_region %in% regions)
-## The examples must come from the runs this figure reads.
-stopifnot(all(sel$source_run_id == paste(LGV[[ex_region]], TSC[[ex_region]], sep = ";")))
-
-EVENT_TYPES <- c(SE = "skipped exon", A3 = "alternative 3' site",
-                 A5 = "alternative 5' site", RI = "retained intron",
-                 AF = "alternative first exon", AL = "alternative last exon",
-                 MX = "mutually exclusive exons")
-if (sel[modality == "psi", anyNA(EVENT_TYPES[event_type])]) {
-    stop("An example has an unlabelled splicing event type.")
-}
-## Strips name the gene and the modality only; the event type and coordinates
-## are in the legend (a strip at this width holds about 20 characters).
-sel[, strip := paste(gene_symbol, fifelse(modality == "psi", "splicing", "expression"))]
-sel[, strip := factor(strip, levels = strip[match(names(MODALITY_LABELS), modality)])]
-## FDR as m x 10^e with Unicode superscripts, so the label is plain text.
-SUP <- c("-" = "\u207b", "0" = "\u2070", "1" = "\u00b9", "2" = "\u00b2",
-         "3" = "\u00b3", "4" = "\u2074", "5" = "\u2075", "6" = "\u2076",
-         "7" = "\u2077", "8" = "\u2078", "9" = "\u2079")
-fmt_fdr <- function(q) {
-    if (q >= 0.001) return(sprintf("%.3f", q))
-    e <- floor(log10(q))
-    sprintf("%.1f \u00d7 10%s", q / 10^e,
-            paste(SUP[strsplit(as.character(e), "")[[1]]], collapse = ""))
-}
-sel[, stat_lab := sprintf("r = %.2f\nFDR = %s", r, vapply(fdr, fmt_fdr, ""))]
-ex <- merge(ex, sel[, .(modality, strip)], by = "modality")
-ex_lim <- range(c(ex$methylation_resid_z, ex$feature_resid_z)) * 1.05
-## Left-aligned at a data position: a negative hjust on a two-line label shifts
-## each line by its own width, which indented the second line.
-## Headroom above the donors for the label, so it never overprints a point.
-ex_ylim <- c(ex_lim[1], ex_lim[2] + 0.2 * diff(ex_lim))
-sel[, `:=`(lab_x = ex_lim[1] + 0.03 * diff(ex_lim), lab_y = ex_ylim[2])]
-
-pC <- ggplot(ex, aes(methylation_resid_z, feature_resid_z)) +
-    geom_hline(yintercept = 0, colour = PAL_NULL, linewidth = 0.3) +
-    geom_vline(xintercept = 0, colour = PAL_NULL, linewidth = 0.3) +
-    geom_point(size = 0.75, alpha = 0.7, stroke = 0,
-               colour = REGION_COLORS[[REGION_LABELS[[ex_region]]]]) +
-    ## Least-squares line: on standardised residuals its slope is r.
-    geom_smooth(method = "lm", formula = y ~ x, se = FALSE, linewidth = 0.45,
-                colour = "grey20") +
-    geom_text(data = sel, aes(x = lab_x, y = lab_y, label = stat_lab), hjust = 0,
-              vjust = 1, size = 2.2, colour = "grey15", lineheight = 0.95) +
-    facet_wrap(~ strip, nrow = 1) +
-    scale_x_continuous(breaks = seq(-6, 6, 2)) +
-    scale_y_continuous(breaks = seq(-6, 6, 2)) +
-    coord_fixed(xlim = ex_lim, ylim = ex_ylim) +
-    labs(x = "VMR methylation (adjusted, SD units)",
-         y = "Expression or PSI\n(adjusted, SD units)") +
-    BASE_THEME + panel_heading("Representative coupled VMRs") +
-    theme(panel.spacing.x = unit(6, "pt"))
-ex_coord <- function(id) {
-    m <- regmatches(id, regexec("^(chr[^:]+):([0-9]+)-([0-9]+)$", id))[[1]]
-    stopifnot(length(m) == 4L)
-    sprintf("%s:%s\u2013%s", m[2], format(as.numeric(m[3]), big.mark = ","),
-            format(as.numeric(m[4]), big.mark = ","))
-}
-sel[, coord := vapply(vmr_id, ex_coord, "")]
+## 08a's "main" example set: the median-FDR protein-coding pairs once the
+## extended MHC is excluded (PI, 2026-12-10). The MHC-inclusive pairs, which the
+## first draft drew here (HLA-C, ZNF419), are Fig. S9c. Reading, checks and
+## drawing are shared with S9c in 00_coupling_examples.R.
+eg <- read_coupling_examples(run_dir, "main", LGV, TSC)
+stopifnot(all(eg$sel$exclude_mhc))
+pC <- coupling_example_plot(eg) + panel_heading("Representative coupled VMRs")
+egn <- eg$sel[match(names(COUPLING_MODALITIES), modality)]
 legend_note(run_dir, STEM, "c", paste0(
-    "Two ", REGION_LABELS[[ex_region]], " VMRs from the top decile of relative ",
+    "Two ", REGION_LABELS[[eg$region]], " VMRs from the top decile of relative ",
     "local genetic influence, each with its coupled feature: ",
-    paste(sprintf("%s with %s (%s; %.1f kb apart; r = %.2f, FDR = %.2g)",
-                  sel$coord,
-                  fifelse(sel$modality == "psi",
-                          paste0(fifelse(grepl("^[aeiou]", EVENT_TYPES[sel$event_type]),
-                                         "an ", "a "),
-                                 EVENT_TYPES[sel$event_type], " event in ", sel$gene_symbol),
-                          paste("the expression of", sel$gene_symbol)),
-                  sel$feature_id, sel$distance / 1000, sel$r, sel$fdr), collapse = "; "),
-    ". In each modality, the pair with the median FDR among the decile's pairs ",
-    "significant at FDR < 0.05 whose gene is protein-coding (",
-    sel[modality == "expression_nearest_gene", sprintf("%d of %d", n_candidates, n_significant)],
-    " expression and ", sel[modality == "psi", sprintf("%d of %d", n_candidates, n_significant)],
-    " splicing pairs). ",
-    "Each point is a donor (n = ", sel$n_donors[1], "): methylation and the ",
-    "feature after removing the RNA covariates (RIN, mitochondrial mapping rate, ",
-    "assigned reads, age, sex, cell proportions), scaled to unit SD; the line is ",
-    "the least-squares fit, whose slope is the correlation r. Recomputed for this ",
-    "figure and checked against Module 07's stored statistics. A correlation in ",
-    "donors, not evidence that methylation regulates the feature."))
+    coupling_example_pairs_text(eg$sel), ". In each modality, the pair with the ",
+    "median FDR among the decile's pairs significant at FDR < 0.05 whose gene is ",
+    "protein-coding, outside the extended MHC (", coupling_mhc_text(eg$sel), "; ",
+    sprintf("%d of %d expression and %d of %d splicing pairs",
+            egn$n_candidates[1], egn$n_significant[1],
+            egn$n_candidates[2], egn$n_significant[2]),
+    "). RNA-seq quantification of HLA genes depends on the donor's alleles; the ",
+    "pairs the same rule picks with the MHC kept are in Fig. S9c. n = ",
+    egn$n_donors[1], " donors. ", COUPLING_DONOR_TEXT))
 
 ## ------------------------------------------------------ d. coupling tests
 cp[, `:=`(lo = estimate - 1.96 * se, hi = estimate + 1.96 * se,
@@ -452,10 +379,10 @@ sd(cfd[, .(region, modality, decile, n, n_coupled, frac)], "panel_b",
    "07: results/coupling-model-frame.tsv + 02: results/combined/local-genetic-control-*-vmrs.tsv",
    paste0("FDR-family modalities only; deciles of local_snp_contribution_score joined ",
           "by vmr_id; totals equal coupling-tests n / n_coupled"))
-sd(ex, "panel_c", "this run: tables/figure4-coupling-examples.tsv (08a)",
-   "per-donor covariate-residualised values, scaled to unit SD; donors indexed")
-sd(sel, "panel_c_selection", "this run: tables/figure4-coupling-examples-selection.tsv (08a)",
-   "the selection rule and Module 07's pair statistics, with the recomputed r")
+sd(eg$ex, "panel_c", "this run: tables/figure4-coupling-examples.tsv (08a)",
+   "example_set == 'main' (extended MHC excluded); per-donor covariate-residualised values, scaled to unit SD; donors indexed")
+sd(eg$sel, "panel_c_selection", "this run: tables/figure4-coupling-examples-selection.tsv (08a)",
+   "example_set == 'main'; the selection rule and Module 07's pair statistics, with the recomputed r")
 sd(coupling[, .(region, modality, predictor, n, n_coupled, estimate, se, z, p, q,
                 in_fdr_family, fdr_exclusion_reason, fdr_family_size, covariates)],
    "panel_d", "07: results/coupling-tests.tsv",
