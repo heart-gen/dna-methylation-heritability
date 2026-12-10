@@ -74,6 +74,12 @@ DECISION_RE = re.compile(r"(decision|gate|claims|interpretation|reading|"
                          r"acceptance|reconciliation|qc|overall|by-h2|stratified)",
                          re.I)
 DONOR_COL_RE = re.compile(r"^Br\d+$")
+# A BrNum joined to its methylation array barcode ("Br1003::4572348521_R01C02").
+# Sealed runs that predate 00_shared/identity.R::strip_sample_barcode still carry
+# it; the Zenodo copy is stripped to the BrNum when the zip is cut, never by
+# editing the sealed run, so the zipped member differs from the file on disk.
+BARCODE_RE = re.compile(rb"\b(Br\d+)::\d{9,12}_R\d{2}C\d{2}\b")
+TEXT_TABLE_EXT = (".tsv", ".txt", ".csv")
 
 
 def run(cmd):
@@ -306,6 +312,32 @@ def write_lfs_rules(rows):
         fh.write(text.rstrip("\n") + "\n" + block + "\n")
 
 
+def strip_barcodes(path):
+    """Return the file's bytes with every BrNum::barcode cut to the BrNum, or None
+    when it carries no barcode. Refuses, as strip_sample_barcode does, when the
+    strip would merge two samples that were distinct beforehand."""
+    if path.endswith(".gz"):
+        with gzip.open(path, "rb") as fh:
+            tail = b""
+            for chunk in iter(lambda: fh.read(1 << 26), b""):
+                if BARCODE_RE.search(tail + chunk):
+                    sys.exit(f"array barcode inside a gzipped table: {path}; strip it by hand")
+                tail = chunk[-64:]
+        return None
+    if not path.endswith(TEXT_TABLE_EXT):
+        return None
+    with open(path, "rb") as fh:
+        data = fh.read()
+    if b"::" not in data:
+        return None
+    full = {m.group(0) for m in BARCODE_RE.finditer(data)}
+    if not full:
+        return None
+    if len({BARCODE_RE.sub(rb"\1", f) for f in full}) < len(full):
+        sys.exit(f"stripping the array barcode would merge distinct samples in {path}")
+    return BARCODE_RE.sub(rb"\1", data)
+
+
 def build_zips(rows):
     os.makedirs(ZENODO_DIR, exist_ok=True)
     by_mod = {}
@@ -316,10 +348,23 @@ def build_zips(rows):
     for mod, rs in sorted(by_mod.items()):
         z = os.path.join(ZENODO_DIR, f"{mod}.zip")
         tmp = z + ".tmp"
+        n_stripped = 0
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
             for r in sorted(rs, key=lambda x: x["path"]):
-                zf.write(os.path.join(ROOT, r["path"]), r["path"])
+                src = os.path.join(ROOT, r["path"])
+                data = strip_barcodes(src)
+                if data is None:
+                    zf.write(src, r["path"])
+                    continue
+                # Same member metadata as zf.write, so the zip stays reproducible.
+                info = zipfile.ZipInfo.from_file(src, r["path"])
+                info.compress_type = zipfile.ZIP_DEFLATED
+                zf.writestr(info, data)
+                r["reason"] += "; array barcode stripped to BrNum in the Zenodo copy"
+                n_stripped += 1
         os.replace(tmp, z)
+        if n_stripped:
+            print(f"[zip] {os.path.basename(z)}: array barcode stripped from {n_stripped} files")
         sds = sorted({s for r in rs for s in r["sd"].split(",") if s}, key=int)
         out.append({"archive": os.path.basename(z), "module": mod,
                     "bytes": str(os.path.getsize(z)), "sha256": sha256(z),
@@ -361,12 +406,16 @@ def check(rows):
                 if not os.path.exists(f):
                     bad.append(f"zip missing: {z['archive']}")
                     continue
-                members = set(zipfile.ZipFile(f).namelist())
+                zfh = zipfile.ZipFile(f)
+                members = set(zfh.namelist())
                 none_in = [r["path"] for r in rows if r["tier"] == "none" and r["path"] in members]
                 if none_in:
                     bad.append(f"{z['archive']} contains {len(none_in)} none-tier files")
                 if str(len(members)) != z["n_members"]:
                     bad.append(f"{z['archive']} member count differs from the manifest")
+                for m in sorted(members):
+                    if m.endswith(TEXT_TABLE_EXT) and BARCODE_RE.search(zfh.read(m)):
+                        bad.append(f"{z['archive']}: array barcode left in {m}")
     for b in bad[:50]:
         print("PROBLEM", b)
     print(f"[check] {len(bad)} problem(s)")
@@ -395,6 +444,7 @@ def main():
     write_lfs_rules(rows)
     if a.zip:
         build_zips(rows)
+        write_tsv(RELEASE_MANIFEST, rows, cols)  # records which Zenodo copies were stripped
     if a.stage:
         stage(rows)
     if a.check:

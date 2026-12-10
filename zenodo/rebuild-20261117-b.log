@@ -1,0 +1,24 @@
+figure run of record: fig-all-20261022-b
+  git          721 files     0.361 GB
+  lfs            5 files     0.163 GB
+  zenodo      3698 files     1.820 GB
+  none         383 files     0.006 GB
+[zip] 01_vmr_catalog.zip: 108 files, 31.4 MB
+[zip] 01b_estimation_cells.zip: 63 files, 27.5 MB
+[zip] 02_local_genetic_variance.zip: 260 files, 125.2 MB
+[zip] 02b_greml_simulation_benchmark.zip: 523 files, 6.8 MB
+[zip] 02c_cis_greml_sensitivity.zip: 678 files, 12.1 MB
+[zip] 03_local_snp_prediction.zip: array barcode stripped from 21 files
+[zip] 03_local_snp_prediction.zip: 234 files, 76.9 MB
+[zip] 04_repeat_repressive_architecture.zip: 69 files, 6.9 MB
+[zip] 05_cpg_meqtl_burden.zip: 252 files, 101.7 MB
+[zip] 06_partitioned_heritability.zip: 1246 files, 104.1 MB
+[zip] 07_transcription_splicing_coupling.zip: 80 files, 116.7 MB
+[zip] 08_region_donor_generalization.zip: 16 files, 0.1 MB
+[zip] 09_schizophrenia_gwas_loci.zip: 570 files, 193.6 MB
+[zip] 09b_aging_application.zip: 52 files, 7.2 MB
+[zip] 10_environmental_exploratory.zip: 120 files, 50.9 MB
+[zip] 11_integrated_manuscript_outputs.zip: 144 files, 6.9 MB
+[zip] inputs.zip: 9 files, 0.2 MB
+[stage] 726 files staged
+[check] 0 problem(s)
