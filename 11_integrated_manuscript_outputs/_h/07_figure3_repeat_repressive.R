@@ -489,6 +489,9 @@ retn <- retn[!is.na(label)]
 EXCL_LABELS <- c(exclude_corsiv_overlap = "Overlapping CoRSIVs removed",
                  exclude_corsiv_10kb    = "Within 10 kb removed")
 retn[, excl := factor(EXCL_LABELS[vmr_set], levels = unname(EXCL_LABELS))]
+## The flank is read from the config the CoRSIV stage used, never typed.
+CORSIV_KB <- as.numeric(load_config("corsiv")$vmr_sets$exclude_corsiv_10kb$window_bp) / 1000
+stopifnot(length(CORSIV_KB) == 1L, is.finite(CORSIV_KB))
 pE <- ggplot(retn, aes(retention, label, colour = region, shape = excl)) +
     geom_vline(xintercept = 1, colour = PAL_NULL, linewidth = 0.35) +
     geom_point(size = 1.5, stroke = 0.6,
@@ -502,11 +505,12 @@ pE <- ggplot(retn, aes(retention, label, colour = region, shape = excl)) +
     ## The shape key is two short lines under the axis: a legend box took a
     ## third of the panel's height.
     labs(x = "Original effect\nestimate (%)", y = NULL,
-         caption = "\u25cf overlapping CoRSIVs removed\n\u25b3 within 10 kb removed") +
+         caption = paste0("\u25cf overlapping CoRSIVs removed\n\u25b3 within ",
+                          CORSIV_KB, " kb removed")) +
     BASE_THEME + GRID_Y + KEY_THEME + panel_heading("CoRSIV exclusion")
 legend_note(run_dir, FIG3, "e", paste0(
     "Primary-model estimate after excluding VMRs that overlap (filled) or lie ",
-    "within 10 kb of (open) a published CoRSIV, as a share of the estimate in ",
+    "within ", CORSIV_KB, " kb of (open) a published CoRSIV, as a share of the estimate in ",
     "all VMRs, in the regions where each association is claimed. Every ",
     "association keeps its sign and significance (", corsiv_run, ")."))
 
