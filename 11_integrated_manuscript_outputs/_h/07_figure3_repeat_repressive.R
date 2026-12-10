@@ -4,17 +4,17 @@
 ## mappability, and cell sensitivities". Module 04 is the owning analysis
 ## (AGENTS.md 7.4); its accepted run IDs are resolved at build time.
 ##
-## Panels, in rendered order
-##   a  the BH family: H3K9me3, LINE/L1, quiescent, three regions
-##   b  complementary contrasts (accessible, H3K27ac, the BrainScope ATAC
-##      union) and the H3K27me3 specificity control -- the compartments that
-##      run the OTHER way
-##   c  the locked analysis sets, so a reader sees the sensitivities rather
-##      than being told they passed; with --corsiv-run, two more rows: the
-##      primary model without CoRSIV-overlapping VMRs and without VMRs within
-##      10 kb of a CoRSIV (the non-gating Module 04 stage 12 run, added
-##      2026-12-02 after the plan was locked; it changes no claim)
-##   d  the continuous gradient behind panel a, across score deciles
+## Panels, in rendered order (2026-12-10 redesign for Genome Research)
+##   a  opposing chromatin associations: the primary family (quiescent,
+##      H3K9me3, LINE/L1), the active-chromatin contrasts (accessible, the
+##      BrainScope ATAC union, H3K27ac), the H3K27me3 control and the
+##      descriptive bivalent state, on ONE axis, each role in its own facet
+##   b  quiescent and active chromatin by decile of the rank, one y scale
+##   c  H3K9me3 and LINE/L1 by decile
+##   d  CoRSIV overlap by decile (the non-gating Module 04 stage 12 run)
+##   e  share of each claimed association retained without CoRSIVs
+## The matrix of every sensitivity analysis (panel c of the accepted figure,
+## with the two CoRSIV rows) is written as figureS_chromatin_sensitivity.
 ##
 ## WHAT THIS FIGURE MAY AND MAY NOT SAY
 ## The permitted claim per outcome is read from the run's
@@ -25,9 +25,10 @@
 ##   * quiescent chromatin is shared across all regions it is required in;
 ##   * LINE/L1 in caudate is SET ASIDE as technically confounded -- not a
 ##     null, not a failure to replicate, outside the claim denominator -- and
-##     renders faded with an explicit mark in panels a, c and d;
-##   * a region that fails its locked sensitivities is drawn open and
-##     unstarred in panels a and d, whatever its primary q.
+##     renders faded with an explicit mark in panels a and c and in the
+##     sensitivity matrix;
+##   * a region that fails its sensitivity analyses is drawn open and
+##     unstarred in panels a and c, whatever its primary q.
 ## The seven BrainScope per-cell-type ATAC tracks are a breakdown, not a
 ## cell-type identification (AGENTS.md 2.3): they are carried in source data,
 ## outside every FDR family, and not rendered.
@@ -45,8 +46,8 @@
 ##   Rscript 07_figure3_repeat_repressive.R --cohort AA --run-id fig-all-YYYYMMDD
 ##   Rscript 07_figure3_repeat_repressive.R --cohort AA --run-id smoke \
 ##       --out-dir /path/to/draft
-##   Rscript 07_figure3_repeat_repressive.R --cohort AA --run-id fig-AA-fig3-YYYYMMDD \
-##       --corsiv-run rra-AA-crossregion-20261202
+## The CoRSIV run is resolved from Module 04's "Accepted non-gating" table;
+## --corsiv-run, if given, must name that same run.
 
 source(file.path(Sys.getenv("V2_REPO_ROOT", "."), "00_shared", "load.R"))
 source(file.path(V2_ROOT, "11_integrated_manuscript_outputs", "_h",
@@ -59,7 +60,6 @@ suppressPackageStartupMessages({
 
 opts <- parse_v2_args(require = c("cohort", "run_id"))
 cohort  <- opts$cohort
-corsiv_run <- opts$corsiv_run   # NULL: panel c as accepted in fig-all-20261022-b
 regions <- load_config("cohorts")$regions
 
 module_root <- file.path(V2_ROOT, "11_integrated_manuscript_outputs")
@@ -152,11 +152,10 @@ SET_LABELS <- c(
     exclude_segdups         = "No segdups",
     adjust_cell_composition = "MuSiC adjusted",
     adjust_cell_composition_scmd = "scMD adjusted",
-    low_cell_composition    = "Low cell content")
-CORSIV_LABELS <- c(
+    low_cell_composition    = "Low cell content",
     exclude_corsiv_overlap  = "No CoRSIVs",
     exclude_corsiv_10kb     = "No CoRSIVs \u00b110 kb")
-if (!is.null(corsiv_run)) SET_LABELS <- c(SET_LABELS, CORSIV_LABELS)
+CORSIV_SETS <- c("exclude_corsiv_overlap", "exclude_corsiv_10kb")
 
 prep <- function(dt) {
     d <- copy(dt)
@@ -171,43 +170,71 @@ prep <- function(dt) {
     d[]
 }
 
-## ------------------------------------------- per-region gate status, a and d
+## ------------------------------------------- per-region gate status
 ##
 ## The claim table carries one logical column per region: did this outcome
-## survive every locked sensitivity there. A primary-model q below 0.05 is not
-## that, and a region that fails its sensitivities must not be drawn as if it
-## had passed -- caudate H3K9me3 has primary q 0.042 and fails high
-## mappability and both composition arms. Three states, one encoding in every
-## panel that draws the BH family by region:
+## survive every sensitivity analysis there. A primary-model q below 0.05 is
+## not that, and a region that fails its sensitivities must not be drawn as if
+## it had passed -- caudate H3K9me3 has primary q 0.042 and fails high
+## mappability and both composition arms. Three states for the primary
+## outcomes, one encoding in every panel that draws them by region:
 ##   supported   filled point, significance stars;
 ##   below_gate  open point, no stars -- estimated, not counted;
 ##   set_aside   faded, with a cross -- outside the claim denominator.
+## Outcomes outside the primary family carry `other`: drawn filled, never
+## starred, because they have no q.
 stopifnot(all(regions %in% names(claims)))
 region_status <- function(outcome, region_key) {
     sup <- mapply(function(o, r) isTRUE(as.logical(claims[outcome == o][[r]])),
                   outcome, region_key, USE.NAMES = FALSE)
+    fifelse(!(outcome %in% BH_FAMILY), "other",
     fifelse(outcome == "line_l1_frac" & region_key %in% SET_ASIDE, "set_aside",
-            fifelse(sup, "supported", "below_gate"))
+            fifelse(sup, "supported", "below_gate")))
 }
-STATUS_SHAPES <- c(supported = 16, below_gate = 21, set_aside = 16)
-STATUS_ALPHA  <- c(supported = 1, below_gate = 1, set_aside = 0.35)
-STATUS_LINES  <- c(supported = "solid", below_gate = "22", set_aside = "22")
+STATUS_SHAPES <- c(supported = 16, below_gate = 21, set_aside = 16, other = 16)
+STATUS_ALPHA  <- c(supported = 1, below_gate = 1, set_aside = 0.35, other = 1)
+STATUS_LINES  <- c(supported = "solid", below_gate = "22", set_aside = "22",
+                   other = "solid")
 
 FIG3 <- paste0("figure3_repeat_repressive_architecture",
                if (cohort == "AA") "" else paste0("_", cohort))
+FIGS_SENS <- paste0("figureS_chromatin_sensitivity",
+                    if (cohort == "AA") "" else paste0("_", cohort))
 
-## -------------------------------------------- a. the BH family, three regions
-prim <- assoc[analysis_set == "primary" & predictor == PREDICTOR &
-              outcome %in% BH_FAMILY]
-prim[, status := region_status(outcome, region)]
-prim <- prep(prim)
-prim[, set_aside := status == "set_aside"]
-prim[, stars := fifelse(status == "supported", sig_stars(q), "")]
-prim[, mark := fifelse(set_aside, "\u2715", "")]
-
+## ------------------------ a. opposing chromatin associations, one common axis
+##
+## 2026-12-10 redesign: the primary outcomes and the active-chromatin
+## contrasts were two forests on two axes, which hid the result the figure is
+## about -- the same rank runs one way for quiescent and repeat-rich chromatin
+## and the other way for active chromatin. They now share one axis. Role is
+## still carried, never flattened: each role is its own facet, named in its
+## strip, and only the primary family is starred, because only it has a q.
+## The outcomes do not share an error rate and the panel does not imply that
+## they do.
+OTHER <- c("accessible_frac", "atac_union_frac", "h3k27ac_frac", "h3k27me3_frac",
+           "bivalent_frac")
+fa <- assoc[analysis_set == "primary" & predictor == PREDICTOR &
+            outcome %in% c(BH_FAMILY, OTHER)]
+fa[, status := region_status(outcome, region)]
+fa <- prep(fa)
+fa[, stars := fifelse(status == "supported", sig_stars(q), "")]
+fa[, mark := fifelse(status == "set_aside", "\u2715", "")]
+## Strips name the biology, not the testing family (PI, 2026-12-10). The
+## H3K27me3 control and the descriptive bivalent state keep facets of their
+## own, so the families stay visibly separate, but carry no strip text; the
+## legend names them. Their labels are distinct blanks so they stay two facets.
+ROLE_LABELS <- c(bh_family = "Quiescent and\nrepeat-associated",
+                 complementary_contrast = "Active\nchromatin",
+                 complementary_contrast_independent_assay = "Active\nchromatin",
+                 specificity_control = " ",
+                 descriptive = "  ")
+fa[, role := factor(ROLE_LABELS[outcome_role], levels = unique(unname(ROLE_LABELS)))]
+if (anyNA(fa$role)) stop("Unlabelled Module 04 outcome_role in panel a: ",
+                         paste(unique(fa[is.na(role), outcome_role]), collapse = ", "))
+stopifnot(nrow(fa) == 3L * length(c(BH_FAMILY, OTHER)))
 ## The figure may not star anything the claim table does not support.
-stopifnot(prim[stars != "", all(status == "supported")])
-stopifnot(identical(prim[set_aside == TRUE, as.character(region)],
+stopifnot(fa[stars != "", all(status == "supported")])
+stopifnot(identical(fa[status == "set_aside", as.character(region)],
                     unname(REGION_LABELS[SET_ASIDE])))
 
 ## Every dodged layer is grouped by region alone. The marks are text over the
@@ -215,8 +242,9 @@ stopifnot(identical(prim[set_aside == TRUE, as.character(region)],
 ## their point; a layer drawn from a one-row subset is dodged on its own and
 ## lands on the centre row -- which once put the caudate cross on DLPFC.
 DODGE <- position_dodge(width = 0.66)
-pA <- ggplot(prim, aes(estimate, label, colour = region, group = region,
-                       alpha = status)) +
+XA <- max(abs(c(fa$lo, fa$hi)), na.rm = TRUE)
+pA <- ggplot(fa, aes(estimate, label, colour = region, group = region,
+                     alpha = status)) +
     geom_vline(xintercept = 0, colour = PAL_NULL, linewidth = 0.35) +
     errorbar_h(aes(xmin = lo, xmax = hi), position = DODGE, linewidth = 0.42) +
     geom_point(aes(shape = status), size = 1.6, fill = "white", stroke = 0.6,
@@ -226,100 +254,257 @@ pA <- ggplot(prim, aes(estimate, label, colour = region, group = region,
               hjust = -0.25, vjust = 0.75, size = 2.8, show.legend = FALSE) +
     geom_text(aes(label = mark), position = DODGE, colour = PAL_CHARCOAL,
               alpha = 1, size = 3.0, show.legend = FALSE) +
+    ## Strips switched to the left and left HORIZONTAL: a one-row facet has
+    ## less height than a rotated two-word strip needs.
+    facet_grid(role ~ ., scales = "free_y", space = "free_y", switch = "y") +
     scale_colour_manual(values = REGION_COLORS, name = NULL) +
     scale_shape_manual(values = STATUS_SHAPES, guide = "none") +
     scale_alpha_manual(values = STATUS_ALPHA, guide = "none") +
-    scale_x_continuous(expand = expansion(mult = c(0.04, 0.10))) +
-    labs(x = "Association with local SNP contribution rank (per SD)", y = NULL,
-         caption = paste0("\u25cb fails a locked sensitivity   \u2715 set aside   ",
+    ## The direction is printed on the top axis so the two halves of the panel
+    ## read as opposite associations before the reader finds the zero line.
+    scale_x_continuous(limits = c(-XA, XA) * 1.08,
+                       breaks = scales::pretty_breaks(n = 5),
+                       sec.axis = dup_axis(name = NULL,
+                                           breaks = c(-0.5, 0.5) * XA,
+                                           labels = c("\u2190 less overlap",
+                                                      "more overlap \u2192"))) +
+    labs(x = paste("Log-odds of overlap", LAB_PER_SD), y = NULL,
+         caption = paste0("\u25cb not robust in every sensitivity analysis   ",
+                          "\u2715 caudate LINE/L1, not interpreted   ",
                           SIG_KEY)) +
-    BASE_THEME + NO_TITLES + GRID_Y + KEY_THEME +
-    theme(legend.position = "top", legend.margin = margin(0, 0, -4, 0))
+    BASE_THEME + GRID_Y + KEY_THEME + panel_heading("Chromatin associations") +
+    theme(legend.position = "top", legend.margin = margin(0, 0, -2, 0),
+          strip.placement = "outside",
+          strip.text.y.left = element_text(angle = 0, face = "bold", size = 8,
+                                           hjust = 1),
+          axis.ticks.x.top = element_blank(), axis.line.x.top = element_blank(),
+          axis.text.x.top = element_text(colour = "grey35", size = 7.5))
 legend_note(run_dir, FIG3, "a", paste0(
-    "Open circle: the outcome fails a locked sensitivity in this region; it is ",
-    "estimated, not counted toward the claim, and not starred. Cross: set aside ",
-    "as technically confounded and excluded from the claim denominator; not a ",
-    "null result. Stars give the primary-model q and are shown only where the ",
-    "region passes its gate."))
+    "Log-odds of overlap per SD of relative local genetic influence, primary ",
+    "model, HC3 95% CIs, on one axis for every annotation. Stars give the ",
+    "primary-model q of the three primary outcomes and are shown only where the ",
+    "estimate held in every sensitivity analysis in that region. Open circle: ",
+    "caudate H3K9me3, not robust to the high-mappability and cell-composition ",
+    "analyses. Faded with a cross: caudate LINE/L1, not interpreted because ",
+    "GC-dependent coverage in the caudate batch is related to the score; not a ",
+    "null result. The active-chromatin contrasts, the H3K27me3 (Polycomb) ",
+    "specificity control and the descriptive bivalent state are outside the ",
+    "primary family, each in its own block, and are not starred; the last two ",
+    "blocks carry no label in the artwork."))
 
-## ---------------------------------- b. complementary contrasts and controls
-OTHER <- c("accessible_frac", "atac_union_frac", "h3k27ac_frac", "h3k27me3_frac",
-           "bivalent_frac")
-oth <- prep(assoc[analysis_set == "primary" & predictor == PREDICTOR &
-                  outcome %in% OTHER])
-## Short, because these strips are rendered horizontally beside a facet that
-## can be one row tall. The full role names are in the panel's source data and
-## the caption.
-ROLE_LABELS <- c(complementary_contrast = "Contrast",
-                 complementary_contrast_independent_assay = "Contrast",
-                 specificity_control    = "Control",
-                 descriptive            = "Descriptive")
-oth[, role := factor(ROLE_LABELS[outcome_role], levels = unique(unname(ROLE_LABELS)))]
-if (anyNA(oth$role)) stop("Unlabelled Module 04 outcome_role in panel b: ",
-                          paste(unique(oth[is.na(role), outcome_role]), collapse = ", "))
+## --------------------------------------------- decile profiles, panels b and c
+##
+## Deciles of the rank, not a threshold: local genetic influence is continuous,
+## and the deciles are a descriptive view of the same quantity panel a models.
+## The value is the MEAN FRACTION OF VMR LENGTH overlapping the annotation (the
+## *_frac outcome panel a models), not the share of VMRs with any overlap.
+feat <- rbindlist(lapply(regions, function(r) {
+    d <- fread(file.path(rra_dir(r), "vmr-features.tsv"))
+    d[, region := r][]
+}), fill = TRUE)
+feat[, region_key := region]
+feat[, region := as_region(region)]
+feat[, decile := cut(local_snp_contribution_score, breaks = seq(0, 1, 0.1),
+                     labels = 1:10, include.lowest = TRUE)]
 
-pB <- ggplot(oth, aes(estimate, label, colour = region)) +
-    geom_vline(xintercept = 0, colour = PAL_NULL, linewidth = 0.35) +
-    errorbar_h(aes(xmin = lo, xmax = hi),
-               position = position_dodge(width = 0.66), linewidth = 0.42) +
-    geom_point(size = 1.6, position = position_dodge(width = 0.66)) +
-    ## Strips switched to the left and left HORIZONTAL. Rotated right-hand
-    ## strips were clipped: a one-row facet has less height than "Specificity
-    ## control" needs when set vertically.
-    facet_grid(role ~ ., scales = "free_y", space = "free_y", switch = "y") +
-    scale_colour_manual(values = REGION_COLORS, guide = "none") +
-    labs(x = "Association with local SNP contribution rank (per SD)", y = NULL) +
-    BASE_THEME + NO_TITLES + GRID_Y +
-    theme(strip.placement = "outside",
-          strip.text.y.left = element_text(angle = 0, face = "bold", size = 8),
-          plot.margin = margin(5, 10, 5, 8))
-legend_note(run_dir, FIG3, "b", paste0(
-    "Outcomes outside the BH family of panel a; they do not share its error ",
-    "rate. Contrast, complementary contrast; Control, specificity control."))
-
-## ------------------------------------------- c. the five locked analysis sets
-## Optional CoRSIV rows. They come from the non-gating Module 04 stage 12 run,
-## which refits the primary model (analysis_set == "primary") on two VMR
-## subsets. They are drawn as two more rows of the same matrix with the same
-## HC3 standard error the other rows use. The run must have been fitted on
-## exactly the accepted cells read above and must reproduce their primary
-## estimates.
-corsiv_rows <- NULL
-if (!is.null(corsiv_run)) {
-    cdir <- file.path(V2_ROOT, "04_repeat_repressive_architecture", "_m", "runs", corsiv_run)
-    cmf <- fread(file.path(cdir, "manifest.tsv"), colClasses = "character")
-    cfield <- function(f) { v <- cmf$value[cmf$field == f]; if (length(v) == 1L) v else NA_character_ }
-    if (!identical(cfield("sensitivity"), "corsiv_exclusion")) stop(corsiv_run, " is not a CoRSIV exclusion run")
-    if (is.na(cfield("finished_at")) || !nzchar(cfield("finished_at"))) stop(corsiv_run, " has not finished")
-    if (!identical(cfield("cohort"), cohort)) stop(corsiv_run, " is cohort ", cfield("cohort"), ", not ", cohort)
-    cas <- fread(file.path(cdir, "results", "corsiv-exclusion-association.tsv"))
-    cas <- cas[analysis_set == "primary" & outcome %in% BH_FAMILY]
-    src <- unique(cas[, .(region, source_run_id)])
-    if (!setequal(paste(src$region, src$source_run_id), paste(names(RRA), unname(RRA)))) {
-        stop(corsiv_run, " was fitted on ", paste(src$source_run_id, collapse = ", "),
-             ", not on the accepted cells ", paste(RRA, collapse = ", "))
-    }
-    chk <- merge(cas[vmr_set == "all", .(region, outcome, est_c = estimate, se_c = se_hc3)],
-                 assoc[analysis_set == "primary" & predictor == PREDICTOR & outcome %in% BH_FAMILY,
-                       .(region, outcome, estimate, se)], by = c("region", "outcome"))
-    stopifnot(nrow(chk) == 9L)
-    if (chk[, max(abs(est_c - estimate), abs(se_c - se))] > 1e-6) {
-        stop(corsiv_run, " does not reproduce the accepted primary estimates")
-    }
-    corsiv_rows <- cas[vmr_set %in% names(CORSIV_LABELS),
-                       .(outcome, outcome_role, region, analysis_set = vmr_set,
-                         predictor = PREDICTOR, n, n_fitted, estimate, se = se_hc3,
-                         z = estimate / se_hc3, p = p_hc3, q = NA_real_, arm_fitted = TRUE)]
-    stopifnot(nrow(corsiv_rows) == 18L)
-    message("[corsiv] panel c adds ", nrow(corsiv_rows), " CoRSIV-excluded fits from ", corsiv_run)
+decile_profile <- function(outcomes) {
+    g <- melt(feat[!is.na(decile)],
+              id.vars = c("region", "region_key", "decile"),
+              measure.vars = outcomes, variable.name = "outcome", value.name = "frac")
+    g <- g[is.finite(frac), .(mean_frac = mean(frac), n = .N),
+           by = .(region, region_key, decile, outcome)]
+    g[, outcome := as.character(outcome)]
+    g[, flab := factor(OUTCOME_LABELS[outcome], levels = unname(OUTCOME_LABELS[outcomes]))]
+    ## Drawn at full weight, caudate LINE/L1 -- set aside, primary estimate
+    ## +0.016 -- was the steepest line in the panel and read as the strongest
+    ## LINE/L1 result in the figure; the profiles carry panel a's status.
+    g[, status := region_status(outcome, region_key)]
+    g[, region_key := NULL]
+    g[order(region, outcome, decile)]
 }
+PROFILE_B <- c("quiescent_frac", "accessible_frac", "h3k27ac_frac")
+PROFILE_C <- c("h3k9me3_frac", "line_l1_frac")
+grad_b <- decile_profile(PROFILE_B)
+grad_c <- decile_profile(PROFILE_C)
+## The Roadmap/epigenome tracks (quiescent, accessible, H3K27ac, H3K9me3) are
+## missing for the same ~1% of VMRs, which the reference epigenome does not
+## cover; LINE/L1 is defined for every VMR. Within each group a decile must hold
+## the same VMRs in every profile, so panel b's shared scale compares like with
+## like. A difference would mean one annotation dropped VMRs of its own.
+EPIGENOME <- c("quiescent_frac", "accessible_frac", "h3k27ac_frac", "h3k9me3_frac")
+n_chk <- rbind(grad_b, grad_c)[, .(n_distinct = uniqueN(n)),
+                               by = .(region, decile, epi = outcome %in% EPIGENOME)]
+stopifnot(all(n_chk$n_distinct == 1L))
+
+decile_lines <- function(g) {
+    ggplot(g, aes(as.integer(decile), mean_frac, colour = region,
+                  group = region, alpha = status)) +
+        score_bar() +
+        geom_line(aes(linetype = status), linewidth = 0.5) +
+        geom_point(aes(shape = status), size = 1.1, fill = "white", stroke = 0.5) +
+        scale_colour_manual(values = REGION_COLORS, guide = "none") +
+        scale_shape_manual(values = STATUS_SHAPES, guide = "none") +
+        scale_alpha_manual(values = STATUS_ALPHA, guide = "none") +
+        scale_linetype_manual(values = STATUS_LINES, guide = "none") +
+        scale_x_continuous(breaks = DECILE_BREAKS) +
+        scale_y_continuous(labels = percent_format(accuracy = 1)) +
+        labs(x = LAB_SCORE_DECILE, y = "Mean fraction of\nVMR length") +
+        BASE_THEME + DECILE_AXIS_THEME
+}
+
+## b. One shared y axis, so the quiescent rise and the active-chromatin fall
+## are read against each other on the same scale.
+pB <- decile_lines(grad_b) +
+    facet_wrap(~ flab, nrow = 1) +
+    expand_limits(y = 0) +
+    panel_heading("Chromatin overlap")
+legend_note(run_dir, FIG3, "b", paste0(
+    "Mean fraction of VMR length overlapping each annotation by decile of ",
+    "relative local genetic influence; descriptive, no test. Accessible is the ",
+    "Roadmap 15-state union of TssA, TssAFlnk, EnhG and Enh."))
+
+## c. Repeat-rich and heterochromatin marks, each on its own scale.
+pC <- decile_lines(grad_c) +
+    facet_wrap(~ flab, nrow = 1, scales = "free_y") +
+    panel_heading("Repeats and heterochromatin")
+legend_note(run_dir, FIG3, "c", paste0(
+    "As in b, encoded as in a. Dashed with open points: caudate H3K9me3. Dashed ",
+    "and faded: caudate LINE/L1, not interpreted."))
+
+## ------------------------------------------------------------- d and e. CoRSIVs
+##
+## The non-gating Module 04 stage 12 run refits the primary model without VMRs
+## overlapping, or within 10 kb of, a published CoRSIV. It is resolved from the
+## README's "Accepted non-gating" table by its `sensitivity` field, never typed
+## here, and it must have been fitted on exactly the accepted cells read above
+## and reproduce their primary estimates.
+ng <- read_accepted_nongating_runs("04_repeat_repressive_architecture")
+ng <- ng[sensitivity == "corsiv_exclusion"]
+if (nrow(ng) != 1L) {
+    stop("Expected one accepted non-gating corsiv_exclusion run in Module 04, found ",
+         nrow(ng), ".")
+}
+corsiv_run <- ng$run_id
+if (!is.null(opts$corsiv_run) && !identical(opts$corsiv_run, corsiv_run)) {
+    stop("--corsiv-run ", opts$corsiv_run, " is not the accepted CoRSIV run ", corsiv_run)
+}
+cdir <- file.path(V2_ROOT, "04_repeat_repressive_architecture", "_m", "runs", corsiv_run)
+cmf <- fread(file.path(cdir, "manifest.tsv"), colClasses = "character")
+cfield <- function(f) { v <- cmf$value[cmf$field == f]; if (length(v) == 1L) v else NA_character_ }
+if (!identical(cfield("sensitivity"), "corsiv_exclusion")) stop(corsiv_run, " is not a CoRSIV exclusion run")
+if (is.na(cfield("finished_at")) || !nzchar(cfield("finished_at"))) stop(corsiv_run, " has not finished")
+if (!identical(cfield("cohort"), cohort)) stop(corsiv_run, " is cohort ", cfield("cohort"), ", not ", cohort)
+cres <- function(f) fread(file.path(cdir, "results", f))
+
+cas <- cres("corsiv-exclusion-association.tsv")[analysis_set == "primary"]
+src <- unique(cas[, .(region, source_run_id)])
+if (!setequal(paste(src$region, src$source_run_id), paste(names(RRA), unname(RRA)))) {
+    stop(corsiv_run, " was fitted on ", paste(src$source_run_id, collapse = ", "),
+         ", not on the accepted cells ", paste(RRA, collapse = ", "))
+}
+chk <- merge(cas[vmr_set == "all" & outcome %in% BH_FAMILY,
+                 .(region, outcome, est_c = estimate, se_c = se_hc3)],
+             assoc[analysis_set == "primary" & predictor == PREDICTOR & outcome %in% BH_FAMILY,
+                   .(region, outcome, estimate, se)], by = c("region", "outcome"))
+stopifnot(nrow(chk) == 9L)
+if (chk[, max(abs(est_c - estimate), abs(se_c - se))] > 1e-6) {
+    stop(corsiv_run, " does not reproduce the accepted primary estimates")
+}
+
+## d. CoRSIV overlap across the gradient.
+census <- cres("corsiv-census-by-decile.tsv")
+census[, region_key := region]
+census[, region := as_region(region)]
+## Same VMRs in the same deciles as panels b and c (all VMRs, as LINE/L1).
+cn <- merge(census[, .(region, decile = as.integer(decile), n_census = n_vmrs)],
+            grad_c[outcome == "line_l1_frac", .(region, decile = as.integer(decile), n)],
+            by = c("region", "decile"), all = TRUE)
+if (anyNA(cn) || any(cn$n_census != cn$n)) {
+    stop("CoRSIV census deciles do not hold the VMRs of panels b and c")
+}
+pD <- ggplot(census, aes(decile, frac_corsiv_overlap, colour = region)) +
+    score_bar() +
+    geom_line(linewidth = 0.5) +
+    geom_point(size = 1.1) +
+    scale_colour_manual(values = REGION_COLORS, guide = "none") +
+    scale_x_continuous(breaks = DECILE_BREAKS) +
+    scale_y_continuous(labels = percent_format(accuracy = 1)) +
+    expand_limits(y = 0) +
+    labs(x = LAB_SCORE_DECILE, y = "VMRs overlapping\na CoRSIV") +
+    BASE_THEME + DECILE_AXIS_THEME + panel_heading("CoRSIV overlap")
+legend_note(run_dir, FIG3, "d", paste0(
+    "Share of VMRs overlapping a published CoRSIV (Gunasekara et al.) by decile ",
+    "of relative local genetic influence (", corsiv_run, ")."))
+
+## e. How much of each association remains once CoRSIVs are removed, in the
+## regions where the association is claimed (the CoRSIV reading rule's
+## claim_regions: caudate LINE/L1 is set aside and caudate H3K9me3 is below the
+## gate, so neither is drawn).
+reading <- cres("corsiv-reading.tsv")
+retn <- cres("corsiv-exclusion-difference.tsv")[analysis_set == "primary" &
+                                                 vmr_set %in% CORSIV_SETS]
+claim_of <- unique(reading[, .(outcome, claim_regions)])
+stopifnot(!anyDuplicated(claim_of$outcome))
+retn <- merge(retn, claim_of, by = "outcome")
+retn <- retn[mapply(function(r, cr) r %in% strsplit(cr, ";", fixed = TRUE)[[1]],
+                    region, claim_regions)]
+## The panel must show exactly the minimum retention the reading reports.
+mr <- merge(retn[, .(min_r = min(retention)), by = .(outcome, vmr_set)],
+            reading[, .(outcome, vmr_set, min_retention, reading)],
+            by = c("outcome", "vmr_set"), all = TRUE)
+if (anyNA(mr$min_r) || mr[, max(abs(min_r - min_retention))] > 1e-9) {
+    stop("Retention drawn in panel e does not reproduce corsiv-reading.tsv")
+}
+if (!all(mr$reading == "persists")) {
+    stop("A CoRSIV reading is no longer 'persists'; panel e and the Results ",
+         "sentence it supports must be re-read: ",
+         paste(mr[reading != "persists", paste(outcome, vmr_set)], collapse = ", "))
+}
+retn[, region := as_region(region)]
+retn[, label := factor(OUTCOME_LABELS[outcome], levels = rev(unname(OUTCOME_LABELS)))]
+retn <- retn[!is.na(label)]
+EXCL_LABELS <- c(exclude_corsiv_overlap = "Overlapping CoRSIVs removed",
+                 exclude_corsiv_10kb    = "Within 10 kb removed")
+retn[, excl := factor(EXCL_LABELS[vmr_set], levels = unname(EXCL_LABELS))]
+pE <- ggplot(retn, aes(retention, label, colour = region, shape = excl)) +
+    geom_vline(xintercept = 1, colour = PAL_NULL, linewidth = 0.35) +
+    geom_point(size = 1.5, stroke = 0.6,
+               position = position_dodge(width = 0.6)) +
+    scale_colour_manual(values = REGION_COLORS, guide = "none") +
+    scale_shape_manual(values = c(16, 2), guide = "none") +
+    ## Read as a share of the original estimate, so a value above 100 reads
+    ## at once as a stronger association after exclusion.
+    scale_x_continuous(labels = function(x) format(round(x * 100), trim = TRUE),
+                       breaks = c(1, 1.25)) +
+    ## The shape key is two short lines under the axis: a legend box took a
+    ## third of the panel's height.
+    labs(x = "Original effect\nestimate (%)", y = NULL,
+         caption = "\u25cf overlapping CoRSIVs removed\n\u25b3 within 10 kb removed") +
+    BASE_THEME + GRID_Y + KEY_THEME + panel_heading("CoRSIV exclusion")
+legend_note(run_dir, FIG3, "e", paste0(
+    "Primary-model estimate after excluding VMRs that overlap (filled) or lie ",
+    "within 10 kb of (open) a published CoRSIV, as a share of the estimate in ",
+    "all VMRs, in the regions where each association is claimed. Every ",
+    "association keeps its sign and significance (", corsiv_run, ")."))
+
+## -------------------- supplementary: every sensitivity analysis as a matrix
+##
+## Panel c of the accepted figure. It moves to the supplement in the redesign
+## (PI decision 2026-12-10); the main panels keep each estimate's status, so no
+## finding loses its caveat. The two CoRSIV rows refit the primary model on two
+## VMR subsets, with the same HC3 standard error the other rows use.
+corsiv_rows <- cas[vmr_set %in% CORSIV_SETS & outcome %in% BH_FAMILY,
+                   .(outcome, outcome_role, region, analysis_set = vmr_set,
+                     predictor = PREDICTOR, n, n_fitted, estimate, se = se_hc3,
+                     z = estimate / se_hc3, p = p_hc3, q = NA_real_, arm_fitted = TRUE)]
+stopifnot(nrow(corsiv_rows) == 18L)
 sens <- prep(rbind(assoc[predictor == PREDICTOR & outcome %in% BH_FAMILY],
                    corsiv_rows, fill = TRUE))
 sens[, set := factor(SET_LABELS[analysis_set], levels = unname(SET_LABELS))]
 sens <- sens[!is.na(set)]
 ## An arm Module 04 did not fit in a region (scMD: its integration gate passes
-## in caudate only) is not a null and is not drawn; it is named in the caption,
-## read from `arm_fitted`, so its absence cannot be mistaken for a result.
+## in caudate only) is not a null and is not drawn; it is named in the legend
+## note, read from `arm_fitted`, so its absence cannot be mistaken for a result.
 sens[, fitted := !(arm_fitted %in% c(FALSE, "FALSE")) & n_fitted > 0]
 nf <- unique(sens[fitted == FALSE, .(set, region)])
 nf_cap <- if (nrow(nf) == 0) NULL else paste0(
@@ -331,24 +516,17 @@ nf_cap <- if (nrow(nf) == 0) NULL else paste0(
 sens <- sens[fitted == TRUE]
 sens[, set_aside := outcome == "line_l1_frac" & as.character(region) ==
          REGION_LABELS[[SET_ASIDE]]]
-
-## 2026-10-22: drawn as a matrix rather than a third forest. Five sets x three
-## regions x three outcomes is a grid, and the question the panel answers --
-## does any arm move an estimate -- is read down a column of tiles faster than
-## across fifteen dodged intervals. The estimate is printed in each tile and
-## set in bold where its 95% interval excludes zero; the intervals themselves
-## are in the source data and in panel a for the primary set.
 sens[, est_lab := sprintf("%.2f", estimate)]
 sens[, excl0 := is.finite(lo) & is.finite(hi) & (lo > 0 | hi < 0)]
 LIM3 <- max(0.3, ceiling(max(abs(sens$estimate), na.rm = TRUE) * 10) / 10)
-pC <- ggplot(sens, aes(region, set, fill = estimate, alpha = !set_aside)) +
+pS <- ggplot(sens, aes(region, set, fill = estimate, alpha = !set_aside)) +
     geom_tile(colour = "white", linewidth = 0.6) +
     geom_text(aes(label = est_lab, fontface = fifelse(excl0, "bold", "plain")),
               size = 2.3, colour = "grey15", show.legend = FALSE) +
     facet_wrap(~ flab, nrow = 1) +
     scale_fill_gradient2(low = "#2166AC", mid = "white", high = "#B2182B",
                          midpoint = 0, limits = c(-LIM3, LIM3), oob = scales::squish,
-                         name = "Per SD", breaks = scales::pretty_breaks(n = 4)) +
+                         name = "Log-odds\nper SD", breaks = scales::pretty_breaks(n = 4)) +
     scale_alpha_manual(values = c(`FALSE` = 0.35, `TRUE` = 1), guide = "none") +
     scale_y_discrete(limits = rev) +
     scale_x_discrete(expand = expansion(0)) +
@@ -358,115 +536,64 @@ pC <- ggplot(sens, aes(region, set, fill = estimate, alpha = !set_aside)) +
           legend.key.width = unit(0.25, "cm"), panel.grid = element_blank(),
           axis.line = element_blank(), axis.ticks = element_blank(),
           axis.text.x = element_text(angle = 35, hjust = 1))
-legend_note(run_dir, FIG3, "c", paste(
-    "The BH-family outcomes under each locked analysis set, as association per SD",
-    "(tile fill and printed value; bold, 95% interval excludes zero); faded, set aside.",
-    if (is.null(corsiv_run)) "" else paste0(
-        "The two CoRSIV rows refit the primary model without VMRs overlapping, or within 10 kb of, ",
-        "a published CoRSIV (", corsiv_run, "; non-gating, added after the plan was locked)."),
+legend_note(run_dir, FIGS_SENS, "a", paste(
+    "The three primary outcomes under every sensitivity analysis, as log-odds of",
+    "overlap per SD of relative local genetic influence (tile fill and printed",
+    "value; bold, 95% interval excludes zero); faded, caudate LINE/L1. The two",
+    "CoRSIV rows refit the primary model without VMRs overlapping, or within 10 kb",
+    "of, a published CoRSIV (", corsiv_run, ").",
     if (is.null(nf_cap)) "" else nf_cap))
 
-## --------------------------------- d. the continuous gradient behind panel a
-##
-## Deciles of the rank, not a threshold: AGENTS.md 7.2 keeps local genetic
-## control continuous, and any grouping is secondary and prespecified. These
-## are descriptive proportions of the same quantity panel a models.
-feat <- rbindlist(lapply(regions, function(r) {
-    d <- fread(file.path(rra_dir(r), "vmr-features.tsv"))
-    d[, region := r][]
-}), fill = TRUE)
-feat[, region_key := region]
-feat[, region := as_region(region)]
-feat[, decile := cut(local_snp_contribution_score, breaks = seq(0, 1, 0.1),
-                     labels = 1:10, include.lowest = TRUE)]
-
-grad <- melt(feat[!is.na(decile)],
-             id.vars = c("region", "region_key", "decile"),
-             measure.vars = BH_FAMILY,
-             variable.name = "outcome", value.name = "frac")
-grad <- grad[is.finite(frac), .(mean_frac = mean(frac), n = .N),
-             by = .(region, region_key, decile, outcome)]
-grad[, outcome := as.character(outcome)]
-grad[, flab := factor(OUTCOME_LABELS[outcome],
-                      levels = unname(OUTCOME_LABELS[BH_FAMILY]))]
-## Panel d draws the same region x outcome cells as panel a, so it carries the
-## same status. Drawn at full weight, caudate LINE/L1 -- set aside, primary
-## estimate +0.016 -- was the steepest line in the panel and read as the
-## strongest LINE/L1 result in the figure.
-grad[, status := region_status(outcome, region_key)]
-grad[, region_key := NULL]
-
-pD <- ggplot(grad, aes(as.integer(decile), mean_frac, colour = region,
-                       group = region, alpha = status)) +
-    geom_line(aes(linetype = status), linewidth = 0.5) +
-    geom_point(aes(shape = status), size = 1.1, fill = "white", stroke = 0.5) +
-    facet_wrap(~ flab, nrow = 1, scales = "free_y") +
-    scale_colour_manual(values = REGION_COLORS, guide = "none") +
-    scale_shape_manual(values = STATUS_SHAPES, guide = "none") +
-    scale_alpha_manual(values = STATUS_ALPHA, guide = "none") +
-    scale_linetype_manual(values = STATUS_LINES, guide = "none") +
-    scale_x_continuous(breaks = c(1, 5, 10)) +
-    scale_y_continuous(labels = percent_format(accuracy = 1)) +
-    labs(x = "Decile of local SNP contribution rank",
-         y = "VMR overlap") +
-    BASE_THEME + NO_TITLES
-legend_note(run_dir, FIG3, "d", paste0(
-    "Descriptive proportions by decile, encoded as in panel a. Dashed with open ",
-    "points: fails a locked sensitivity in that region. Dashed and faded: set ",
-    "aside (caudate LINE/L1). Neither is counted toward the claim."))
-
 ## ------------------------------------------------------------------ assemble
-arm <- if (cohort == "AA") "" else paste0("_", cohort)
 STEM <- FIG3
-
-## free(): panel b's left-hand role strips otherwise set the axis column for
-## every panel and leave a, c and d with a wide empty margin.
-## Two more tile rows with the CoRSIV arms; panel c grows with them.
-C_HEIGHT <- if (is.null(corsiv_run)) 0.8 else 1.05
-figure <- (free(pA) / pB / free(pC) / free(pD)) +
-    plot_layout(heights = c(0.95, 1.15, C_HEIGHT, 0.85)) +
-    fig_tags() & TAG_THEME
-
-save_figure(figure, STEM, width = FIG_WIDTH_FULL,
-            height = if (is.null(corsiv_run)) 8.5 else 8.9, fig_dir = fig_dir)
+## free(): panel a's left-hand role strips otherwise set the axis column for
+## every panel and leave b-e with a wide empty margin.
+row3 <- (pC | pD | pE) + plot_layout(widths = c(2, 1.05, 1.25))
+figure <- (free(pA) / pB / row3) +
+    plot_layout(heights = c(1.55, 0.95, 1)) +
+    fig_tags() & TAG_THEME_HEADED
+save_figure(figure, STEM, width = FIG_WIDTH_FULL, height = 8.2, fig_dir = fig_dir)
+save_figure(pS, FIGS_SENS, width = FIG_WIDTH_FULL, height = 3.0, fig_dir = fig_dir)
 
 ## ---------------------------------------------------------- source data
 runs_used <- unname(RRA)
 TBL <- "results/association-results-all-regions.tsv"
-sd <- function(dt, nm, tbl, filt, runs = runs_used) {
-    write_source_data(dt, paste0(STEM, "_", nm), runs, tbl, SCRIPT,
+sd <- function(dt, nm, tbl, filt, runs = runs_used, stem = STEM) {
+    write_source_data(dt, paste0(stem, "_", nm), runs, tbl, SCRIPT,
                       filt, data_dir)
 }
 KEEP <- c("outcome", "outcome_role", "region", "analysis_set", "predictor",
           "n", "n_fitted", "estimate", "se", "z", "p", "q")
 
-sd(prim[, c(KEEP, "status", "set_aside"), with = FALSE], "panel_a", TBL,
+sd(fa[, c(KEEP, "status"), with = FALSE], "panel_a", TBL,
    paste0("analysis_set == 'primary'; predictor == '", PREDICTOR,
-          "'; BH family (h3k9me3_frac, line_l1_frac, quiescent_frac). ",
-          "status is read from results/interpretation-claims.tsv per region: ",
-          "supported (starred), below_gate (fails a locked sensitivity in ",
-          "that region; not starred, not counted), set_aside (caudate ",
+          "'; the primary family (quiescent_frac, h3k9me3_frac, line_l1_frac) ",
+          "and the outcomes outside it (complementary contrasts, specificity ",
+          "control, descriptive), on one axis. status is read from ",
+          "results/interpretation-claims.tsv per region for the primary family: ",
+          "supported (starred), below_gate (not robust to every sensitivity ",
+          "analysis in that region; not starred, not counted), set_aside (caudate ",
           "LINE/L1, technically confounded and excluded from the claim ",
-          "denominator, NOT a null result)."))
-sd(oth[, KEEP, with = FALSE], "panel_b", TBL,
-   paste0("analysis_set == 'primary'; predictor == '", PREDICTOR,
-          "'; complementary contrasts, specificity control and descriptive ",
-          "outcomes. These are outside the BH family and do not share its ",
-          "error rate."))
-sd(sens[, c(KEEP, "set_aside"), with = FALSE], "panel_c",
-   if (is.null(corsiv_run)) TBL else paste0(TBL, "; ", corsiv_run,
-                                            "/results/corsiv-exclusion-association.tsv"),
-   paste0("predictor == '", PREDICTOR, "'; BH family across all five locked ",
-          "analysis sets",
-          if (is.null(corsiv_run)) "" else paste0(
-              "; plus analysis_set exclude_corsiv_overlap and exclude_corsiv_10kb from ",
-              corsiv_run, " (its vmr_set; analysis_set == 'primary'; se = se_hc3, p = p_hc3, ",
-              "q not defined: non-gating)")),
-   runs = c(runs_used, corsiv_run))
-sd(grad, "panel_d", "results/vmr-features.tsv",
+          "denominator, NOT a null result); other = outside the primary family, ",
+          "no q, never starred."))
+sd(grad_b, "panel_b", "results/vmr-features.tsv",
    paste0("all VMRs with a finite overlap fraction; deciles of ",
-          "local_snp_contribution_score; descriptive proportions, no ",
-          "enrichment test; status carried from panel a"))
+          "local_snp_contribution_score; mean fraction of VMR length overlapping ",
+          "quiescent, accessible and H3K27ac; descriptive, no test"))
+sd(grad_c, "panel_c", "results/vmr-features.tsv",
+   paste0("as panel_b, for H3K9me3 and LINE/L1; status carried from panel a"))
+sd(census[, .(region, decile, n_vmrs, n_corsiv_overlap, frac_corsiv_overlap)],
+   "panel_d", "results/corsiv-census-by-decile.tsv",
+   "all VMRs; share overlapping a published CoRSIV, by decile",
+   runs = corsiv_run)
+sd(retn[, .(outcome, region, vmr_set, estimate_all, estimate_excluded, retention,
+            claim_regions)],
+   "panel_e", "results/corsiv-exclusion-difference.tsv; results/corsiv-reading.tsv",
+   paste0("analysis_set == 'primary'; vmr_set in (exclude_corsiv_overlap, ",
+          "exclude_corsiv_10kb); regions restricted to each outcome's ",
+          "claim_regions in corsiv-reading.tsv; retention = estimate_excluded / ",
+          "estimate_all; its minimum per outcome and set equals min_retention"),
+   runs = corsiv_run)
 ct <- prep(assoc[analysis_set == "primary" & predictor == PREDICTOR &
                  outcome_role == "celltype_breakdown_secondary"])
 sd(ct[, KEEP, with = FALSE], "celltype_breakdown", TBL,
@@ -476,8 +603,15 @@ sd(ct[, KEEP, with = FALSE], "celltype_breakdown", TBL,
           "identification"))
 sd(claims, "claims", "results/interpretation-claims.tsv",
    "the accepted permitted-claim table, on the caudate gate host")
+sd(sens[, c(KEEP, "set_aside"), with = FALSE], "panel_a",
+   paste0(TBL, "; ", corsiv_run, "/results/corsiv-exclusion-association.tsv"),
+   paste0("predictor == '", PREDICTOR, "'; primary family across every ",
+          "sensitivity analysis; plus analysis_set exclude_corsiv_overlap and ",
+          "exclude_corsiv_10kb from ", corsiv_run, " (its vmr_set; analysis_set == ",
+          "'primary'; se = se_hc3, p = p_hc3, q not defined: non-gating)"),
+   runs = c(runs_used, corsiv_run), stem = FIGS_SENS)
 
-message("[done] Figure 3 written to ", fig_dir)
+message("[done] Figure 3 and ", FIGS_SENS, " written to ", fig_dir)
 
 #### Reproducibility information ####
 print("Reproducibility information:")
