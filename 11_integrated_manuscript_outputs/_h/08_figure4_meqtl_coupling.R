@@ -6,8 +6,8 @@
 ## Panels, in rendered order (Genome Research redesign, 2026-12-10)
 ##   a  cis-meQTL burden: fraction of tested CpGs with a significant cis meQTL
 ##      across deciles of relative local genetic influence, with the burden
-##      slope per region and the distal-null inflation lambda printed on it
-##   b  coupled VMRs across the gradient: the fraction of tested VMRs coupled to
+##      slope per region printed on it (lambda is in the legend)
+##   b  transcriptional coupling: the percentage of tested VMRs coupled to
 ##      a local gene (expression) or splicing event, by decile and region, with
 ##      n coupled / N printed; it replaces the old coupled-VMR count bars
 ##   c  two coupled VMRs, one per modality and outside the extended MHC, drawn
@@ -163,16 +163,14 @@ bm[, interval := fifelse(is.na(se_donor_robust), "HC3 (no donor-robust SE)",
 bm[, se_plot := fifelse(is.na(se_donor_robust), se, se_donor_robust)]
 bm[, `:=`(lo = estimate - 1.96 * se_plot, hi = estimate + 1.96 * se_plot)]
 
-## The slope rides in the empty upper-left of the curve panel; lambda, the QC
-## for the meQTL map, in the empty lower-right (the curves saturate by decile
-## 8). Both are in region colour and name the region, so the panel needs no key.
+## The slope rides in the empty upper-left of the curve panel, in region colour
+## and naming the region, so the panel needs no key. Lambda, the QC for the
+## meQTL map, is stated in the legend and the source data, not on the panel
+## (PI, 2026-12-10).
 bm[, slope_lab := sprintf("%s %.2f [%.2f, %.2f]%s", as.character(region),
                           estimate, lo, hi,
                           fifelse(interval == "donor-robust", "", "\u2020"))]
-bm[, lam_lab := sprintf("%s \u03bb = %.3f", as.character(region),
-                        genomic_inflation_lambda)]
 bm[, ypos := 1.0 - 0.085 * (as.integer(region) - 1)]
-bm[, ypos_lam := 0.40 - 0.085 * (as.integer(region) - 1)]
 slope_head <- data.table(x = 0.6, y = 1.0 + 0.085,
                          lab = "Log-odds per SD [95% CI]")
 
@@ -184,15 +182,13 @@ pA <- ggplot(bd, aes(as.integer(decile), frac, colour = region)) +
               hjust = 0, vjust = 1, size = 2.1, colour = "grey30") +
     geom_text(data = bm, aes(x = 0.6, y = ypos, label = slope_lab),
               hjust = 0, vjust = 1, size = 2.1, show.legend = FALSE) +
-    geom_text(data = bm, aes(x = 10.4, y = ypos_lam, label = lam_lab),
-              hjust = 1, vjust = 1, size = 2.1, show.legend = FALSE) +
     scale_colour_manual(values = REGION_COLORS, guide = "none") +
     scale_x_continuous(breaks = DECILE_BREAKS) +
     scale_y_continuous(labels = percent_format(accuracy = 1),
                        limits = c(0, 1.1), breaks = seq(0, 1, 0.25)) +
     labs(x = LAB_SCORE_DECILE,
          y = "Tested CpGs with a\nsignificant cis-meQTL",
-         caption = "\u2020 VMR-level HC3 interval (no donor-robust SE)") +
+         caption = "\u2020 VMR-level HC3 confidence interval") +
     BASE_THEME + DECILE_AXIS_THEME + panel_heading("cis-meQTL burden") + KEY_THEME
 legend_note(run_dir, STEM, "a", paste0(
     "Fraction of tested VMR CpGs with a significant cis-meQTL (Storey q <= 0.05 ",
@@ -203,12 +199,16 @@ legend_note(run_dir, STEM, "a", paste0(
     "); the caudate interval (dagger) is VMR-level HC3, which ignores between-VMR ",
     "correlation and is narrower than a donor-robust interval would be. The ",
     "DLPFC-hippocampus difference is not significant, so no regional difference ",
-    "is claimed. Lambda: genomic inflation of distal cis pairs. Internal meQTL ",
-    "mapping is convergent evidence, not independent replication."))
+    "is claimed. Genomic inflation of distal cis pairs (lambda), the QC for the ",
+    "meQTL map: ", paste(sprintf("%s %.3f", as.character(bm$region),
+                                 bm$genomic_inflation_lambda), collapse = ", "),
+    ". Internal meQTL mapping is convergent evidence, not independent replication."))
 
 ## ------------------------------- the coupling tests Module 07 put in the family
-MODALITY_LABELS <- c(expression_nearest_gene = "Expression",
-                     psi                     = "Splicing (PSI)")
+## Two lines: "Expression (nearest gene)" on one line overflows a facet strip
+## at half the page width.
+MODALITY_LABELS <- c(expression_nearest_gene = "Expression\n(nearest gene)",
+                     psi                     = "Splicing\n(PSI)")
 ## The three predictors are on different scales, so each label carries its unit:
 ## the score is standardised (per SD), the meQTL fraction is a raw proportion
 ## (0 to 1), and any-meQTL is an indicator. One shared "per SD" axis label, as
@@ -278,15 +278,15 @@ pB <- ggplot(cfd, aes(as.integer(decile), frac, colour = region)) +
     facet_wrap(~ mod, nrow = 1, scales = "free_y") +
     scale_colour_manual(values = REGION_COLORS, guide = "none") +
     scale_x_continuous(breaks = DECILE_BREAKS) +
-    scale_y_continuous(labels = percent_format(accuracy = 1),
+    scale_y_continuous(labels = label_number(scale = 100, accuracy = 1),
                        expand = expansion(mult = c(0.04, 0.62)),
                        limits = c(0, NA)) +
-    labs(x = LAB_SCORE_DECILE, y = "Coupled VMRs\n(fraction of tested)") +
+    labs(x = LAB_SCORE_DECILE, y = "VMRs with significant\ncoupling (%)") +
     BASE_THEME + DECILE_AXIS_THEME +
-    panel_heading("Coupled VMRs across the gradient") +
+    panel_heading("Transcriptional coupling") +
     theme(panel.spacing.x = unit(8, "pt"))
 legend_note(run_dir, STEM, "b", paste(
-    "Fraction of tested VMRs coupled to a gene within 250 kb (expression) or to",
+    "Percentage of tested VMRs coupled to a gene within 250 kb (expression) or to",
     "a splicing event within 250 kb (PSI) -- at least one local feature at",
     "Benjamini-Hochberg FDR < 0.05 within modality and region -- per decile of",
     "relative local genetic influence. Printed: coupled VMRs / tested VMRs.",
@@ -330,14 +330,16 @@ pD <- ggplot(cp, aes(estimate, pred, colour = region)) +
     geom_point(size = 1.4, position = position_dodge(width = 0.68)) +
     geom_text(aes(x = hi, label = stars), position = position_dodge(width = 0.68),
               hjust = -0.25, vjust = 0.75, size = 2.4, show.legend = FALSE) +
-    facet_wrap(~ mod, nrow = 1, scales = "free_x") +
+    ## One x scale for both modalities (PI, 2026-12-10), so their log-odds
+    ## compare by eye.
+    facet_wrap(~ mod, nrow = 1) +
     scale_colour_manual(values = REGION_COLORS, name = NULL,
                         guide = guide_legend(reverse = FALSE)) +
     ## Room past the largest upper interval for its stars.
     scale_x_continuous(expand = expansion(mult = c(0.04, 0.16))) +
     labs(x = "Log-odds of coupling", y = NULL, caption = SIG_KEY) +
     BASE_THEME + GRID_Y + KEY_THEME +
-    panel_heading("Predictors of coupling") +
+    panel_heading("Associations with transcriptional coupling") +
     theme(legend.position = "bottom", legend.margin = margin(-4, 0, 0, 0),
           legend.key.size = unit(0.32, "cm"),
           panel.spacing.x = unit(8, "pt"),

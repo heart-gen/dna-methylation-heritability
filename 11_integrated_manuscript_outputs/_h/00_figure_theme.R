@@ -84,7 +84,9 @@ NO_TITLES <- theme(plot.title = element_blank(), plot.subtitle = element_blank()
 ## NO_TITLES. Drawn left, beside the panel tag (TAG_THEME places the tag in
 ## the plot corner, and the heading is indented past it). Add panel_heading()
 ## AFTER BASE_THEME: a later NO_TITLES would blank it again.
-HEADING_MAX_CHARS <- 40
+## 42 since 2026-12-10: the PI's Figure 4d heading, "Associations with
+## transcriptional coupling", fits its half-width panel at 9.5 pt.
+HEADING_MAX_CHARS <- 42
 ## Facet strips step down to 8.5 pt under a heading: at BASE_THEME's 10 pt a
 ## strip outranked the heading above it.
 HEADING_THEME <- theme(
