@@ -222,8 +222,8 @@ n_raw_nic <- env$eax[exposure == "nicotine" & primary_scale == "raw", .N]
 legend_note(run_dir, FIG5, "b", paste0(
     "Exploratory gradient in nicotine-explained methylation variance per SD of ",
     "relative local genetic influence, on the ratio scale, with 95% intervals. ",
-    "Stars give the FDR call within region; ? marks the DLPFC call in ",
-    "schizophrenia cases, which is undetermined across bootstrap seeds. ",
+    "Stars give the FDR call within region. Open circle, no stars: the DLPFC ",
+    "call in schizophrenia cases, which is undetermined across bootstrap seeds. ",
     "Nicotine families are the only ones that pass FDR (",
     nrow(fdr_hit), " of ", nrow(env$eax), " exposure families). ",
     n_raw_nic, " nicotine family has no positive mean exposure-explained ",
@@ -266,29 +266,29 @@ if (ref_chk[, any(abs(m - distribution_median) > 1e-9 | n != n_traits_in_distrib
 scz[, pct_lab := paste0(percent(scz_percentile_in_distribution, accuracy = 1),
                         " of traits lower")]
 
-## The strongest depletion (PI, 2026-12-10), labelled in c and carried into d.
-## One trait, chosen by rule rather than by eye: the most negative estimate
-## averaged over the three regions, among traits estimated in all three. The
-## per-region minimum is a different trait in each region, so it could not
-## be one label. The display name comes from the GWAS collection's own
-## metadata, never typed here.
-top_tbl <- dist[, .(m = mean(estimate), n = .N), by = tag][n == length(regions)]
-TOP <- top_tbl[which.min(m), tag]
+## The strongest association in each region (PI, 2026-12-10), labelled in c
+## and carried into d: the trait with the largest absolute estimate there.
+## It is a different trait in each region. The direction is read from the
+## estimate, so the legend says depletion only where it is one. Display names
+## come from the GWAS collection's own metadata, never typed here.
 meta <- fread(load_config("gwas_negative_controls")$collection$metadata,
               sep = "\t", quote = "")
-TOP_LAB <- meta[Tag == TOP, new_Phenotype]
-if (length(TOP_LAB) != 1L || !nzchar(TOP_LAB)) {
-    stop("No new_Phenotype for ", TOP, " in the collection metadata.")
-}
-TOP_LAB <- gsub("_", " ", sub("_UKBS?$", "", TOP_LAB))
-TOP_LAB <- paste0(toupper(substr(TOP_LAB, 1, 1)), tolower(substring(TOP_LAB, 2)))
+trait_label <- function(tags) vapply(tags, function(t) {
+    l <- meta[Tag == t, new_Phenotype]
+    if (length(l) != 1L || !nzchar(l)) stop("No new_Phenotype for ", t, " in the collection metadata.")
+    l <- gsub("_", " ", sub("_UKBS?$", "", l))
+    paste0(toupper(substr(l, 1, 1)), tolower(substring(l, 2)))
+}, character(1), USE.NAMES = FALSE)
 dist[, rank_in_region := frank(estimate, ties.method = "min"), by = region]
-dist[, highlighted := tag == TOP]
-top_c <- dist[highlighted == TRUE]
+top_c <- dist[, .SD[which.max(abs(estimate))], by = region]
 stopifnot(nrow(top_c) == length(regions))
-message("[label] strongest depletion averaged over regions: ", TOP, " (", TOP_LAB,
-        "), rank ", paste(top_c[order(region), rank_in_region], collapse = "/"),
-        " of ", unique(scz$n_traits_in_distribution))
+top_c[, `:=`(top_lab = trait_label(tag),
+             direction = fifelse(estimate < 0, "depletion", "enrichment"))]
+dist[, highlighted := FALSE]
+dist[top_c, highlighted := TRUE, on = .(region, tag)]
+TOP_TXT <- top_c[order(region), paste0(tolower(region), " ", top_lab, " (", sprintf("%.2f", estimate),
+                                       ", ", direction, ")")]
+message("[label] strongest association per region: ", paste(TOP_TXT, collapse = "; "))
 
 pC <- ggplot(dist, aes(estimate, region)) +
     geom_tile(data = scz, aes(x = (distribution_q25 + distribution_q75) / 2,
@@ -303,7 +303,7 @@ pC <- ggplot(dist, aes(estimate, region)) +
     ## label can point at it.
     geom_point(data = top_c, aes(fill = region), shape = 21, size = 2.3,
                colour = "black", stroke = 0.55) +
-    geom_text(data = top_c, aes(label = TOP_LAB), vjust = -1.25, size = 2.3,
+    geom_text(data = top_c, aes(label = top_lab), vjust = -1.25, size = 2.3,
               colour = "black") +
     geom_point(data = scz, aes(x = distribution_median), shape = 124,
                size = 4.2, colour = PAL_CHARCOAL) +
@@ -322,8 +322,8 @@ pC <- ggplot(dist, aes(estimate, region)) +
     scale_y_discrete(limits = rev, expand = expansion(add = c(0.5, 0.75))) +
     labs(x = paste("Log-odds of proximity to trait loci", LAB_PER_SD), y = NULL,
          caption = paste0("\u25cf trait with q < 0.05   \u25cb q \u2265 0.05   ",
-                          "\u25c6 schizophrenia   grey bar, interquartile range; ",
-                          "tick, median")) +
+                          "\u25c6 schizophrenia   outlined, strongest association   ",
+                          "grey bar, IQR; tick, median")) +
     BASE_THEME + GRID_Y + panel_heading("Complex-trait loci")
 legend_note(run_dir, FIG5, "c", paste0(
     "Covariate-adjusted log-odds that a VMR lies within 500 kb of a trait's ",
@@ -331,11 +331,10 @@ legend_note(run_dir, FIG5, "c", paste0(
     unique(scz$n_traits_in_distribution), " GWAS traits with 10 or more lead ",
     "variants (filled, q < 0.05). Grey bar, interquartile range; tick, median. ",
     "Diamond, schizophrenia (PGC3) under the same lead-variant rule, with the ",
-    "share of traits whose estimate is lower. Outlined circle, ", TOP_LAB,
-    " (", TOP, "), the trait with the most negative estimate averaged over the ",
-    "three regions, ranked ", paste(top_c[order(region), rank_in_region], collapse = "/"),
-    " of ", unique(scz$n_traits_in_distribution), " in caudate/DLPFC/hippocampus; ",
-    "it is also marked in d. Psychiatric and other traits, and ",
+    "share of traits whose estimate is lower. Outlined circle, the trait with ",
+    "the strongest association in each region (largest absolute estimate): ",
+    paste(TOP_TXT, collapse = "; "), "; each is also marked in d. ",
+    "Psychiatric and other traits, and ",
     "the traits by GWAS category, are in figureS_schizophrenia_application c ",
     "and e. GWAS loci were defined from European or European-dominated summary ",
     "statistics; the methylation cohort is admixed African American. Extended ",
@@ -356,10 +355,7 @@ sc <- sc_all[in_distribution %in% c(TRUE, "TRUE") & is.finite(estimate) &
              is.finite(axis_estimate)]
 sc_scz <- sc_all[tag == "PGC3_SCZ"]
 stopifnot(nrow(sc_scz) == length(regions))
-sc_top <- sc[tag == TOP]
-if (nrow(sc_top) != length(regions)) {
-    stop(TOP, ", labelled in c, has no stage-18 point in every region.")
-}
+
 ## The y value must be the very estimate panel c draws.
 y_chk <- merge(sc[, .(tag, region = as_region(region), axis_estimate)],
                dist[, .(tag, region, estimate)], by = c("tag", "region"))
@@ -375,9 +371,16 @@ if (nrow(rho_chk) != length(regions) ||
     rho_chk[, any(abs(rho - spearman_rho) > 1e-9 | n != n_traits)]) {
     stop("The scatter no longer reproduces stage 18's axis-link Spearman rho.")
 }
-for (d in c("sc", "sc_scz", "sc_top", "rho_sc")) {
+for (d in c("sc", "sc_scz", "rho_sc")) {
     x <- get(d); x[, region := as_region(region)]; assign(d, x)
 }
+## The traits labelled in c, region by region.
+sc_top <- merge(sc, top_c[, .(region, tag, top_lab)], by = c("region", "tag"))
+if (nrow(sc_top) != length(regions)) {
+    stop("A trait labelled in c has no stage-18 point in its region.")
+}
+sc[, rlab := ""]
+sc[sc_top, rlab := i.top_lab, on = .(region, tag)]
 rho_sc[, `:=`(lab_rho = sprintf("rho == '%s'", sprintf("%.2f", spearman_rho)),
               lab_q = sprintf("italic(q) == '%s' %%*%% 10^%d",
                               sprintf("%.1f", q / 10^floor(log10(q))),
@@ -394,7 +397,7 @@ pD <- ggplot(sc, aes(estimate, axis_estimate, colour = region)) +
                colour = "black", stroke = 0.55) +
     ## Repelled against every point of the facet, labelled or not: a label
     ## given only its own point lands on its neighbours.
-    ggrepel::geom_text_repel(data = sc, aes(label = fifelse(tag == TOP, TOP_LAB, "")),
+    ggrepel::geom_text_repel(data = sc, aes(label = rlab),
                              size = 2.3, colour = "black", box.padding = 0.4,
                              point.padding = 0.15, segment.size = 0.3,
                              min.segment.length = 0, max.overlaps = Inf,
@@ -410,7 +413,7 @@ pD <- ggplot(sc, aes(estimate, axis_estimate, colour = region)) +
     scale_fill_manual(values = REGION_COLORS, guide = "none") +
     labs(x = "Accessible-chromatin enrichment at trait loci (log-odds)",
          y = "Log-odds of proximity\nper SD (as in c)",
-         caption = paste0("\u25c6 schizophrenia   \u25cb outlined, ", TOP_LAB)) +
+         caption = "\u25c6 schizophrenia   outlined, strongest association in c") +
     BASE_THEME + GRID_Y + panel_heading("Accessible chromatin at trait loci")
 legend_note(run_dir, FIG5, "d", paste0(
     "One point per trait (n = ", paste(rho_sc$n_traits, collapse = "/"),
@@ -418,7 +421,7 @@ legend_note(run_dir, FIG5, "d", paste0(
     "loci for accessible chromatin (log odds ratio, technical covariates) ",
     "against its estimate in c. Spearman rho and its BH q across traits; ",
     "diamond, schizophrenia under the same rule, not part of rho; outlined ",
-    "circle, ", TOP_LAB, ", as in c. Every ",
+    "circle, the region's strongest association, as in c. Every ",
     "annotation, in all VMRs and under the high-mappability restriction, is in ",
     "figureS_schizophrenia_application d; no trait reaches q < 0.05 for LINE/L1 ",
     "enrichment (0 of ", nrow(l1), " tests). Overlap only: no activity claim ",
@@ -467,13 +470,13 @@ sd(dist[, .(region, model, tag, category, role, n_leads, n_linked, n_background,
    paste("in_distribution == TRUE; model ==", PRIMARY_MODEL, "; estimate is the",
          "log-odds of trait-locus proximity per SD of the score. The schizophrenia",
          "diamond, median, IQR and percentile are trait_distribution_summary",
-         "(model ==", PRIMARY_MODEL, "). highlighted marks the trait with the",
-         "most negative estimate averaged over the three regions, labelled with",
-         "new_Phenotype from the collection metadata.", ANC))
+         "(model ==", PRIMARY_MODEL, "). highlighted marks, in each region, the",
+         "trait with the largest absolute estimate, labelled with new_Phenotype",
+         "from the collection metadata.", ANC))
 sd(merge(sc[, .(region, tag, category, annotation, adjustment, arm,
-                accessible_estimate = estimate, axis_estimate)],
+                accessible_estimate = estimate, axis_estimate, rlab)],
          rho_sc[, .(region, spearman_rho, q, n_traits)], by = "region")[,
-         highlighted := tag == TOP][],
+         highlighted := rlab != ""][],
    "panel_d", "_m/combined/scz-locus-architecture-{cohort}.tsv + scz-locus-architecture-axis-link-{cohort}.tsv",
    paste("annotation == 'accessible_any'; adjustment == 'technical'; arm ==",
          "'all_vmrs'; in_distribution == TRUE; skipped == FALSE. accessible_estimate",

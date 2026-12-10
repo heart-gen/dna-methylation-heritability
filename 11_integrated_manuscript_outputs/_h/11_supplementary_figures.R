@@ -893,9 +893,9 @@ legend_note(run_dir, S4, "e", paste0(
 save_figure((free((pZ1 | pZ2) + plot_layout(widths = c(1, 1))) /
              free((pZ3 | pZ4) + plot_layout(widths = c(0.72, 1.28))) /
              pZ5) +
-                plot_layout(heights = c(0.8, 1.15, 1.2)) +
+                plot_layout(heights = c(1.0, 1.15, 1.2)) +
                 fig_tags() & TAG_THEME,
-            S4, width = FIG_WIDTH_FULL, height = 7.6, fig_dir = fig_dir)
+            S4, width = FIG_WIDTH_FULL, height = 8.1, fig_dir = fig_dir)
 
 write_source_data(rbind(adj, prim, fill = TRUE), paste0(S4, "_panel_a"), unname(SCZR),
                   "results/architecture-axis-tests.tsv", SCRIPT,
