@@ -130,7 +130,7 @@ reacceptance, which is how Figure 2 once shipped on a retired run.
 | `figureS_aging_axis` | **a** primary age gradient, signed-test-only where the magnitude gate withholds a proportion **b** gating sensitivities, verdict derived from the run | 09b |
 | `figureS_environmental_axis` | stage B gradients; magnitude gate and the undetermined DLPFC FDR call rendered on the panel | 10 |
 | `figureS_schizophrenia_application` | three rows (2026-12-10): **a** the axis depletion **b** locus evidence tiers **c** psychiatric vs other traits **d** annotation × mappability-arm rho matrix **e** trait estimates by GWAS category. The prioritized-loci grid ships as source data only (`_prioritized_loci`) | 09 |
-| `figureS_abc_target_enrichment` | PI amendment 2026-10-22 (Module 07 stage 09): **a** MSigDB sets separated along the gradient by their ABC target genes (VMR-permutation test, tile = set mean z minus universe, stars = q) **b** gene-score distributions per cell. Exploratory, supplement-only; reads `07/_m/combined/abc-target-*` **c** (2026-12-10) the coupling examples Figure 4c's rule picks with the extended MHC kept (HLA-C expression, ZNF419 splicing), from 08a's `supplement` set | 07 |
+| `figureS_abc_target_enrichment` | PI amendment 2026-10-22 (Module 07 stage 09): **a** MSigDB sets separated along the gradient by their ABC target genes (VMR-permutation test, tile = set mean z minus universe, stars = q) **b** gene-score distributions per cell. Exploratory, supplement-only; reads `07/_m/combined/abc-target-*` **c** (2026-12-10) four coupling examples with the extended MHC kept, from 08a's `supplement` set: per modality the median-FDR pair (HLA-C expression, ZNF419 splicing; what Figure 4c's rule picks without the exclusion) and the lowest-FDR pair whose gene has a symbol (SPATC1L, ZFYVE19) | 07 |
 | `table1_cohort` (`.tsv`, `.tex`) | donor demographics, both arms x three regions | 01 |
 | `figureS_ancestry_pcs`, `figureS_sample_integrity` | genotype PCs over 1000 Genomes; cross-region swap screen | 01 |
 | `manuscript-number-registry.tsv` | every citable number -> panel, run, table, column, filter. **This is Supplementary Data 14** | all of the above |
@@ -297,7 +297,7 @@ and repeats stage 02's donor set and covariate residualisation. It then **stops
 unless each pair's recomputed r, donor count and residual df equal Module 07's
 stored row** (r to 1e-8). Both builders stop if the tables are missing, so
 neither figure can render with an example that did not reproduce. On
-2026-12-10 all four pairs reproduced to ten decimals (n = 118, df = 103).
+2026-12-10 all six pairs reproduced to ten decimals (n = 118, df = 103).
 `_h/00_coupling_examples.R` holds the reading, checks, scatter and legend text
 the two builders share.
 
@@ -311,8 +311,12 @@ the two builders share.
   first excludes the extended MHC, using the project's bounds in
   `config/gwas_negative_controls.yml` (`locus_rule.exclude_regions_hg38`,
   chr6:25–34 Mb). It picks FIGNL1 expression and an RSRC2 skipped exon.
-  `supplement`, drawn as Fig. S9c, keeps the MHC and picks HLA-C expression
-  and a ZNF419 alternative 3' site.
+  `supplement`, drawn as Fig. S9c, keeps the MHC and has two picks per
+  modality (PI: four examples): the median-FDR pair (HLA-C expression, a
+  ZNF419 alternative 3' site) and the lowest-FDR pair whose gene has a symbol
+  (SPATC1L expression, a ZFYVE19 skipped exon). The symbol test applies to
+  that pick only. The lowest-FDR splicing candidate is an unnamed gene, and
+  applied to every set the test would also move Figure 4c's splicing pick.
   - The MHC is excluded from the main figure for two reasons. RNA-seq
     quantification of HLA genes depends on the donor's alleles. And 38 of the
     91 protein-coding candidate expression pairs lie in the MHC, so without

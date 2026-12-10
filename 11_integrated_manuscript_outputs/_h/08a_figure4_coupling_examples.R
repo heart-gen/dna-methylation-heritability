@@ -25,8 +25,14 @@
 ##               genes depends on the donor's alleles, and 38 of the 91 candidate
 ##               expression pairs lie there, so the MHC would otherwise supply
 ##               the main figure's example.
-##   supplement  Fig. S9c. The same rule with the MHC kept, which the first
-##               draft showed in Figure 4c (HLA-C expression, ZNF419 splicing).
+##   supplement  Fig. S9c, MHC kept, two pairs per modality (PI, 2026-12-10):
+##               the median-FDR pair, which the first draft showed in Figure 4c
+##               (HLA-C expression, ZNF419 splicing), and the strongest pair --
+##               the lowest FDR among candidates whose gene has a symbol. The
+##               symbol test applies to that pick only: for splicing the
+##               lowest-FDR candidate is an unnamed gene, and a strip label has
+##               to name one; applied to every set it would also move Figure
+##               4c's accepted splicing pick.
 ##
 ## THE GATE. The recomputed correlation must equal the r Module 07 stored for the
 ## pair (to 1e-8), and the donor count and residual df must match. If they do
@@ -120,7 +126,9 @@ in_mhc <- function(vmr_id) {
     }
     hit
 }
-EXAMPLE_SETS <- c(main = TRUE, supplement = FALSE)   # exclude the MHC?
+EXAMPLE_SETS <- list(main       = list(exclude_mhc = TRUE,  picks = "median"),
+                     supplement = list(exclude_mhc = FALSE, picks = c("median", "strongest")))
+n_expected <- sum(vapply(EXAMPLE_SETS, function(x) length(x$picks), 1L)) * length(MODALITIES)
 
 picks <- rbindlist(lapply(MODALITIES, function(m) {
     p <- fread(file.path(tsc_dir, "results", paste0(m, "-pair-associations.tsv.gz")))
@@ -131,19 +139,35 @@ picks <- rbindlist(lapply(MODALITIES, function(m) {
     if (anyNA(p$gene_biotype)) stop(sum(is.na(p$gene_biotype)), " ", m,
                                     " pairs name a gene absent from the annotation.")
     p[, mhc := in_mhc(vmr_id)]
+    ## A symbol, not the Ensembl id standing in for one (GENCODE's unnamed genes).
+    p[, gene_name := gene_ann$gene_name[match(gene_id, gene_ann$gene_id)]]
+    p[, has_symbol := !is.na(gene_name) & nzchar(gene_name) &
+          gene_name != sub("\\..*$", "", gene_id)]
     sig <- p[decile == EX_DECILE & fdr < FDR_T]
     rbindlist(lapply(names(EXAMPLE_SETS), function(set) {
+        spec <- EXAMPLE_SETS[[set]]
         cand <- sig[gene_biotype == "protein_coding"]
         n_pc <- nrow(cand)
-        if (EXAMPLE_SETS[[set]]) cand <- cand[mhc == FALSE]
+        if (spec$exclude_mhc) cand <- cand[mhc == FALSE]
         if (nrow(cand) == 0) stop("No ", set, " candidate ", m, " pair in decile ",
                                   EX_DECILE, ".")
         setorder(cand, fdr, vmr_id, feature_id)
-        k <- ceiling(nrow(cand) / 2)
-        cand[k][, `:=`(example_set = set, modality = m, exclude_mhc = EXAMPLE_SETS[[set]],
-                       n_significant = nrow(sig), n_protein_coding = n_pc,
-                       n_protein_coding_mhc = sig[gene_biotype == "protein_coding", sum(mhc)],
-                       n_candidates = nrow(cand), pick_index = k)][]
+        out <- rbindlist(lapply(spec$picks, function(pick) {
+            k <- switch(pick,
+                        median    = ceiling(nrow(cand) / 2),
+                        strongest = which(cand$has_symbol)[1],
+                        stop("Unknown pick '", pick, "'."))
+            if (is.na(k)) stop("No ", set, " ", m, " candidate for the ", pick, " pick.")
+            cand[k][, `:=`(example_set = set, pick = pick, modality = m,
+                           exclude_mhc = spec$exclude_mhc,
+                           n_significant = nrow(sig), n_protein_coding = n_pc,
+                           n_protein_coding_mhc = sig[gene_biotype == "protein_coding", sum(mhc)],
+                           n_candidates = nrow(cand), pick_index = k)][]
+        }))
+        if (anyDuplicated(out[, .(vmr_id, feature_id)])) {
+            stop("Two picks of the ", set, " set chose the same ", m, " pair.")
+        }
+        out
     }))
 }), fill = TRUE)
 
@@ -258,13 +282,13 @@ reproduce_modality <- function(m, pks) {
                  r, " vs ", pk$r, ", n ", length(donors), " vs ", pk$n, ", df ", df,
                  " vs ", pk$df, ". It is not drawn.")
         }
-        message("[gate] ", pk$example_set, " ", m, " ", pk$vmr_id, " x ", pk$feature_id,
+        message("[gate] ", pk$example_set, "/", pk$pick, " ", m, " ", pk$vmr_id, " x ", pk$feature_id,
                 ": r reproduces (", sprintf("%.10f", r), " vs ", sprintf("%.10f", pk$r),
                 "), n ", length(donors), ", df ", df)
         gid <- label$gene_id
         symbol <- gene_ann$gene_name[match(gid, gene_ann$gene_id)]
         if (is.na(symbol) || !nzchar(symbol)) stop("No gene name for ", gid, ".")
-        key <- list(example_set = pk$example_set, modality = m)
+        key <- list(example_set = pk$example_set, pick = pk$pick, modality = m)
         list(points = data.table(as.data.table(key), vmr_id = pk$vmr_id,
                                  feature_id = pk$feature_id, donor = donors,
                                  methylation_resid_z = m_res / stats::sd(m_res),
@@ -283,16 +307,18 @@ meta <- rbindlist(lapply(res, `[[`, "meta"))
 ## Donors are indexed, never named, in anything this run writes.
 pts[, donor_index := match(donor, sort(unique(donor)))]
 pts[, donor := NULL]
-sel <- merge(picks[, .(example_set, modality, exclude_mhc, vmr_id, feature_id, distance,
+sel <- merge(picks[, .(example_set, pick, modality, exclude_mhc, vmr_id, feature_id, distance,
                        r, p, fdr, n, df, score, decile, n_significant, n_protein_coding,
                        n_protein_coding_mhc, n_candidates, pick_index)],
-             meta, by = c("example_set", "modality"))
-stopifnot(nrow(sel) == length(EXAMPLE_SETS) * length(MODALITIES))
+             meta, by = c("example_set", "pick", "modality"))
+stopifnot(nrow(sel) == n_expected)
 sel[, `:=`(region = region, source_run_id = paste(LGV, TSC, sep = ";"),
            mhc_hg38 = paste(sprintf("%s:%d-%d", MHC$chrom, MHC$start, MHC$end),
                             collapse = ";"),
-           rule = paste0(region, ", decile ", EX_DECILE, ", median FDR among ",
-                         "protein-coding pairs with fdr < ", FDR_T,
+           rule = paste0(region, ", decile ", EX_DECILE, ", ",
+                         fifelse(pick == "median", "median FDR",
+                                 "lowest FDR with a gene symbol"),
+                         " among protein-coding pairs with fdr < ", FDR_T,
                          fifelse(exclude_mhc, ", extended MHC excluded", ""),
                          " (ties by vmr_id, feature_id)"))]
 write_atomic(pts, file.path(tab_dir, "figure4-coupling-examples.tsv"))

@@ -7,6 +7,11 @@
 ## 00_figure_theme.R.
 
 COUPLING_MODALITIES <- c(expression_nearest_gene = "expression", psi = "splicing")
+## A set holds one or more picks per modality: Figure 4c the median-FDR pair,
+## Fig. S9c the median-FDR and the lowest-FDR pair. Facets run modality by
+## modality, picks in this order.
+COUPLING_PICKS <- c(median = "Median FDR", strongest = "Lowest FDR")
+COUPLING_PICK_TEXT <- c(median = "median-FDR pair", strongest = "lowest-FDR pair")
 COUPLING_EVENT_TYPES <- c(SE = "skipped exon", A3 = "alternative 3' site",
                           A5 = "alternative 5' site", RI = "retained intron",
                           AF = "alternative first exon", AL = "alternative last exon",
@@ -28,9 +33,15 @@ read_coupling_examples <- function(run_dir, set, lgv, tsc) {
     ex  <- data.table::fread(ex_f)[example_set == set]
     sel <- data.table::fread(sel_f)[example_set == set]
     if (!setequal(sel$modality, names(COUPLING_MODALITIES)) ||
-        nrow(sel) != length(COUPLING_MODALITIES)) {
-        stop("Example set '", set, "' does not hold one pair per modality.")
+        !all(sel$pick %in% names(COUPLING_PICKS)) ||
+        anyDuplicated(sel[, .(modality, pick)]) ||
+        length(unique(table(sel$modality))) != 1L ||
+        nrow(ex) != sum(sel$n_donors)) {
+        stop("Example set '", set, "' does not hold the same picks for every ",
+             "modality, with every donor row.")
     }
+    sel <- sel[order(match(modality, names(COUPLING_MODALITIES)),
+                     match(pick, names(COUPLING_PICKS)))]
     stopifnot(all(abs(sel$r_recomputed - sel$r) < 1e-8),
               all(sel$n_donors == sel$n), all(sel$df_recomputed == sel$df))
     reg <- unique(sel$region)
@@ -60,21 +71,26 @@ coupling_coord <- function(id) {
             format(as.numeric(m[4]), big.mark = ","))
 }
 
-#' The donor scatters, one facet per modality (expression first).
+#' The donor scatters, one facet per pair (expression first, then by pick).
 #'
 #' Strips name the gene and the modality only; the event type and coordinates
 #' go in the legend (a strip at half the page width holds about 20 characters).
+#' With more than one pick per modality, the label names the pick.
 #' The label is left-aligned at a data position: a negative hjust on a two-line
 #' label shifts each line by its own width, which indented the second line.
 coupling_example_plot <- function(eg) {
     ex <- data.table::copy(eg$ex); sel <- data.table::copy(eg$sel)
     sel[, strip := paste(gene_symbol, COUPLING_MODALITIES[modality])]
-    sel[, strip := factor(strip, levels = strip[match(names(COUPLING_MODALITIES), modality)])]
+    if (anyDuplicated(sel$strip)) stop("Two example pairs would share a strip label.")
+    sel[, strip := factor(strip, levels = strip)]   # sel is in facet order
     sel[, stat_lab := sprintf("r = %.2f\nFDR = %s", r, vapply(fdr, coupling_fmt_fdr, ""))]
-    ex <- merge(ex, sel[, .(modality, strip)], by = "modality")
+    if (uniqueN(sel$pick) > 1L) sel[, stat_lab := paste0(COUPLING_PICKS[pick], "\n", stat_lab)]
+    ex <- merge(ex, sel[, .(modality, pick, strip)], by = c("modality", "pick"))
     lim <- range(c(ex$methylation_resid_z, ex$feature_resid_z)) * 1.05
-    ## Headroom above the donors for the label, so it never overprints a point.
-    ylim <- c(lim[1], lim[2] + 0.2 * diff(lim))
+    ## Headroom above the donors for the label, so it never overprints a point:
+    ## a tenth of the range per label line.
+    n_lines <- max(lengths(strsplit(sel$stat_lab, "\n", fixed = TRUE)))
+    ylim <- c(lim[1], lim[2] + 0.1 * n_lines * diff(lim))
     sel[, `:=`(lab_x = lim[1] + 0.03 * diff(lim), lab_y = ylim[2])]
     ggplot(ex, aes(methylation_resid_z, feature_resid_z)) +
         geom_hline(yintercept = 0, colour = PAL_NULL, linewidth = 0.3) +
@@ -92,20 +108,27 @@ coupling_example_plot <- function(eg) {
         coord_fixed(xlim = lim, ylim = ylim) +
         labs(x = "VMR methylation (adjusted, SD units)",
              y = "Expression or PSI\n(adjusted, SD units)") +
-        BASE_THEME + theme(panel.spacing.x = unit(6, "pt"))
+        ## Strips at the main-figure size (HEADING_THEME's 8.5 pt) in both
+        ## figures: at the supplement's 10 pt, "SPATC1L expression" overflowed.
+        BASE_THEME + theme(panel.spacing.x = unit(6, "pt"),
+                           strip.text = element_text(face = "bold", size = 8.5))
 }
 
-#' One sentence per pair: coordinates, feature, distance, r and FDR.
+#' One clause per pair, in facet order: coordinates, feature, distance, r, FDR.
 coupling_example_pairs_text <- function(sel) {
-    sel <- sel[match(names(COUPLING_MODALITIES), modality)]
+    sel <- sel[order(match(modality, names(COUPLING_MODALITIES)),
+                     match(pick, names(COUPLING_PICKS)))]
+    lead <- if (data.table::uniqueN(sel$pick) > 1L) {
+        paste0(COUPLING_PICK_TEXT[sel$pick], ", ")
+    } else ""
     feat <- data.table::fifelse(
         sel$modality == "psi",
         paste0(data.table::fifelse(grepl("^[aeiou]", COUPLING_EVENT_TYPES[sel$event_type]),
                                    "an ", "a "),
                COUPLING_EVENT_TYPES[sel$event_type], " event in ", sel$gene_symbol),
         paste("the expression of", sel$gene_symbol))
-    paste(sprintf("%s with %s (%s; %.1f kb apart; r = %.2f, FDR = %.2g)",
-                  vapply(sel$vmr_id, coupling_coord, ""), feat, sel$feature_id,
+    paste(sprintf("%s%s with %s (%s; %.1f kb apart; r = %.2f, FDR = %.2g)",
+                  lead, vapply(sel$vmr_id, coupling_coord, ""), feat, sel$feature_id,
                   sel$distance / 1000, sel$r, sel$fdr), collapse = "; ")
 }
 

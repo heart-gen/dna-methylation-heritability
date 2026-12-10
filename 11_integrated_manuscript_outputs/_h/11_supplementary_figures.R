@@ -1056,21 +1056,25 @@ legend_note(run_dir, S5, "b", paste(
 ## ------------------------- c. the coupling examples with the MHC kept
 ## PI, 2026-12-10: Figure 4c's first draft drew the median-FDR protein-coding
 ## pairs with the extended MHC kept (HLA-C expression, ZNF419 splicing). Figure
-## 4c now excludes the MHC, and these pairs are reported here instead. 08a
-## writes both sets; 00_coupling_examples.R reads, checks and draws them.
+## 4c now excludes the MHC, and these pairs are reported here instead, each
+## beside its modality's lowest-FDR pair (four examples, PI). 08a writes both
+## sets; 00_coupling_examples.R reads, checks and draws them.
 LGV_EX <- vapply(regions, function(r)
     require_accepted_upstream("02_local_genetic_variance", cohort, r)$run_id,
     character(1))
 egs <- read_coupling_examples(run_dir, "supplement", LGV_EX, TSC)
-stopifnot(!any(egs$sel$exclude_mhc))
+stopifnot(!any(egs$sel$exclude_mhc),
+          setequal(egs$sel$pick, c("median", "strongest")))
 pAbcC <- coupling_example_plot(egs) + NO_TITLES
-egs_n <- egs$sel[match(names(COUPLING_MODALITIES), modality)]
+egs_n <- egs$sel[pick == "median"][match(names(COUPLING_MODALITIES), modality)]
 legend_note(run_dir, S5, "c", paste0(
-    "The coupled pairs Figure 4c's rule picks when the extended MHC (",
-    coupling_mhc_text(egs$sel), ") is not excluded: ",
-    coupling_example_pairs_text(egs$sel), ". Among the ",
-    REGION_LABELS[[egs$region]], " top-decile pairs significant at FDR < 0.05 ",
-    "with a protein-coding gene, ",
+    "Four ", REGION_LABELS[[egs$region]], " coupled pairs from the top decile of ",
+    "relative local genetic influence, with the extended MHC (",
+    coupling_mhc_text(egs$sel), ") kept. For each modality: the median-FDR pair, ",
+    "which is what Figure 4c's rule picks without the MHC exclusion, and the ",
+    "lowest-FDR pair whose gene has a symbol: ",
+    coupling_example_pairs_text(egs$sel), ". Among the top-decile pairs ",
+    "significant at FDR < 0.05 with a protein-coding gene, ",
     sprintf("%d of %d expression and %d of %d splicing pairs",
             egs_n$n_protein_coding_mhc[1], egs_n$n_protein_coding[1],
             egs_n$n_protein_coding_mhc[2], egs_n$n_protein_coding[2]),
@@ -1078,14 +1082,12 @@ legend_note(run_dir, S5, "c", paste0(
     "on the donor's alleles, so Figure 4c shows the pairs chosen outside it. n = ",
     egs_n$n_donors[1], " donors. ", COUPLING_DONOR_TEXT))
 
-## The examples sit under the heatmap and violins, at half width: two square
-## facets need no more.
+## The four example facets take the full width under the heatmap and violins.
 s9_top <- (pAbcA | pAbcB) + plot_layout(widths = c(1.3, 1))
-s9_bot <- (pAbcC | plot_spacer()) + plot_layout(widths = c(1.25, 1))
 s9_top_h <- max(4.2, 1.6 + 0.16 * nrow(hm))
-save_figure((free(s9_top) / free(s9_bot)) + plot_layout(heights = c(s9_top_h, 2.6)) +
+save_figure((free(s9_top) / free(pAbcC)) + plot_layout(heights = c(s9_top_h, 2.3)) +
                 fig_tags() & TAG_THEME,
-            S5, width = FIG_WIDTH_FULL, height = s9_top_h + 2.6,
+            S5, width = FIG_WIDTH_FULL, height = s9_top_h + 2.3,
             fig_dir = fig_dir)
 
 write_source_data(hmd[, .(cell, collection, gs_name, n_genes_in_set, n_genes_universe,
