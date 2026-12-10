@@ -41,6 +41,25 @@ suppressPackageStartupMessages({
 
 FIG_FONT <- "sans"
 
+## "sans" is only as good as the fontconfig that resolves it. On Quest it
+## resolves to DejaVu Sans (and "Helvetica" to Liberation Sans), so figures
+## drawn there silently changed typeface against the accepted run, which was
+## drawn with Nimbus Sans. FIG_FONTCONFIG maps sans, sans-serif and Helvetica
+## to Nimbus Sans; it must be exported as FONTCONFIG_FILE before R starts
+## (step_1_figures.sh does), because fontconfig reads it once. A build that
+## resolves anything else stops here instead of shipping a different face.
+FIG_FONTCONFIG <- "/projects/b1213/users/kynon/software/fig-fonts/fonts.conf"
+assert_figure_font <- function() {
+    m <- systemfonts::match_fonts(FIG_FONT)
+    if (!grepl("NimbusSans", m$path[[1]], fixed = TRUE)) {
+        stop("Figure font '", FIG_FONT, "' resolves to ", m$path[[1]],
+             ", not Nimbus Sans. Export FONTCONFIG_FILE=", FIG_FONTCONFIG,
+             " before starting R.")
+    }
+    invisible(m$path[[1]])
+}
+assert_figure_font()
+
 BASE_THEME <- theme_classic(base_size = 10, base_family = FIG_FONT) +
     theme(
         strip.background = element_blank(),
@@ -58,6 +77,28 @@ BASE_THEME <- theme_classic(base_size = 10, base_family = FIG_FONT) +
 ## (the manuscript-figures convention). Panels carry data plus at most a one-line
 ## symbol key; any sentence goes through legend_note() below.
 NO_TITLES <- theme(plot.title = element_blank(), plot.subtitle = element_blank())
+
+## Main-figure panel headings (2026-12-10, Genome Research redesign). A short
+## noun phrase naming what the panel shows ("Opposing chromatin associations"),
+## never a claim; the claim stays in the legend. Supplementary figures keep
+## NO_TITLES. Drawn left, beside the panel tag (TAG_THEME places the tag in
+## the plot corner, and the heading is indented past it). Add panel_heading()
+## AFTER BASE_THEME: a later NO_TITLES would blank it again.
+HEADING_MAX_CHARS <- 40
+## Facet strips step down to 8.5 pt under a heading: at BASE_THEME's 10 pt a
+## strip outranked the heading above it.
+HEADING_THEME <- theme(
+    plot.title = element_text(face = "bold", size = 9.5, hjust = 0,
+                              margin = margin(0, 0, 3, 13)),
+    plot.title.position = "plot",
+    strip.text = element_text(face = "bold", size = 8.5))
+panel_heading <- function(txt) {
+    if (nchar(txt) > HEADING_MAX_CHARS) {
+        stop("Panel heading '", txt, "' is ", nchar(txt), " characters; the ",
+             "limit is ", HEADING_MAX_CHARS, ". Put the detail in the legend.")
+    }
+    list(labs(title = txt), HEADING_THEME)
+}
 
 ## Style for the one-line symbol key a panel may carry as its ggplot caption.
 KEY_THEME <- theme(plot.caption = element_text(size = 6.5, hjust = 0,
@@ -80,6 +121,15 @@ GRID_X <- theme(panel.grid.major.x = element_line(colour = "grey92",
 ## (02.plot_h2_annotation.R:220-222).
 
 TAG_THEME <- theme(plot.tag = element_text(face = "bold", size = 11))
+
+## For a figure whose panels carry panel_heading(): the tag goes in the plot's
+## own top-left corner rather than in a row and column of its own, so the
+## heading sits on the same line, indented past it. Supplementary figures,
+## which have no headings, keep TAG_THEME.
+TAG_THEME_HEADED <- theme(plot.tag = element_text(face = "bold", size = 11,
+                                                  hjust = 0, vjust = 1),
+                          plot.tag.location = "plot",
+                          plot.tag.position = c(0, 1))
 
 #' patchwork annotation for a multi-panel figure.
 #'
@@ -117,6 +167,39 @@ COHORT_LABELS <- c(AA = "Black American donors",
 
 ## Sequential ramp for heatmap fills, light to dark.
 SEQ_RAMP <- c("#F7F3EE", "#D49A72", "#8E4426")
+
+## ------------------------------------- relative local genetic influence
+##
+## The gradient is the manuscript's organising quantity, and Figure 1 (the drawn
+## overview) shows it as a slate bar running light ("Weaker") to dark
+## ("Stronger"). SCORE_RAMP is that bar's own stops, read from
+## content/images/fig1_overview.svg, so every decile axis in Figures 2-5 carries
+## the same bar (score_bar()) and the reader recognises the quantity on sight.
+## It is neutral on purpose: rust, blue and green stay reserved for region.
+SCORE_RAMP <- c("#E4E9F0", "#C9CDD4", "#505359")
+
+#' The Figure 1 gradient bar along the bottom of a panel whose x axis is the
+#' score (deciles or rank). Drawn inside the panel at a fixed 3.5 pt height,
+#' so it works in every facet whatever the y scale; pair it with
+#' DECILE_AXIS_THEME, which drops the axis line the bar replaces.
+score_bar <- function(height_pt = 3.5) {
+    ramp <- matrix(grDevices::colorRampPalette(SCORE_RAMP)(256), nrow = 1)
+    annotation_custom(
+        grid::rasterGrob(ramp, width = grid::unit(1, "npc"),
+                         height = grid::unit(height_pt, "pt"),
+                         y = grid::unit(0, "npc"), vjust = 0, interpolate = TRUE),
+        xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = Inf)
+}
+DECILE_AXIS_THEME <- theme(axis.line.x = element_blank())
+
+## One vocabulary for the score in every figure, matching the manuscript text
+## and Figure 1's bar ("Relative local genetic influence"). The column name
+## local_snp_contribution_score is a code token and never reaches a label.
+LAB_SCORE        <- "relative local genetic influence"
+LAB_SCORE_DECILE <- "Relative local genetic influence (decile)"
+LAB_SCORE_RANK   <- "Relative local genetic influence (rank)"
+LAB_PER_SD       <- "per SD of relative local genetic influence"
+DECILE_BREAKS    <- c(1, 5, 10)
 
 PLATFORM_COLORS <- c("450K" = PAL_TAN, "EPIC" = PAL_CHARCOAL)
 
