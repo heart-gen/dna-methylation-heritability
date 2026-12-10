@@ -1,6 +1,6 @@
-#### 11 / Figure 6: the low end of the axis -- age, exposures, GWAS loci ####
+#### 11 / Figure 5: the low end of the axis -- age, exposures, GWAS loci ####
 ##
-## Figure 6 reads the LOW end of the local genetic-control axis. Three
+## Figure 5 reads the LOW end of the local genetic-control axis. Three
 ## analyses that are run separately agree on where their signal sits: VMRs
 ## with weaker local genetic control carry larger age-associated methylation
 ## differences (Module 09b), larger exposure-explained variance (Module 10,
@@ -8,7 +8,9 @@
 ## stages 17/18). Until 2026-10-22 this was Figure 5, GWAS only, and the age
 ## and exposure gradients had no main-text panel while their Results sections
 ## did; the two gradients now open the figure and the psychiatric-vs-other
-## contrast moved to figureS_schizophrenia_application d.
+## contrast moved to figureS_schizophrenia_application d. The code called it
+## Figure 6 (stem figure6_) until 2026-12-10, when the stem was renamed to
+## the manuscript's numbering.
 ##
 ## The axis depletion is TRAIT-GENERAL. Module 09 stage 17 ran the identical
 ## locus -> VMR -> axis contrast over the harmonized GWAS collection under one
@@ -62,8 +64,8 @@
 ##  - caudate is batch-confounded (AGENTS.md 8.1).
 ##
 ## Usage:
-##   Rscript 09_figure6_gwas_nongenetic_axis.R --cohort AA --run-id fig-all-YYYYMMDD
-##   Rscript 09_figure6_gwas_nongenetic_axis.R --cohort AA --run-id smoke \
+##   Rscript 09_figure5_gwas_nongenetic_axis.R --cohort AA --run-id fig-all-YYYYMMDD
+##   Rscript 09_figure5_gwas_nongenetic_axis.R --cohort AA --run-id smoke \
 ##       --out-dir /path/to/draft
 
 source(file.path(Sys.getenv("V2_REPO_ROOT", "."), "00_shared", "load.R"))
@@ -87,7 +89,7 @@ run_dir  <- if (!is.null(opts$out_dir)) opts$out_dir else
 fig_dir  <- file.path(run_dir, "figures")
 data_dir <- file.path(run_dir, "source_data")
 
-SCRIPT <- "11_integrated_manuscript_outputs/_h/09_figure6_gwas_nongenetic_axis.R"
+SCRIPT <- "11_integrated_manuscript_outputs/_h/09_figure5_gwas_nongenetic_axis.R"
 
 ## ------------------------------------------------------------- upstream
 ##
@@ -150,7 +152,7 @@ CTX_TXT <- fmt_range(100 * abs(sp$scz_context_attenuation), function(v) sprintf(
 N_TRAITS <- unique(sp$n_traits_in_distribution)
 if (WIL < 0.05) {
     stop("Psychiatric traits now separate from the rest (min Wilcoxon p = ",
-         signif(WIL, 3), "). Figure 6 is built on their being ",
+         signif(WIL, 3), "). Figure 5 is built on their being ",
          "indistinguishable; re-read stage 17 before rebuilding.")
 }
 if (PCT[1] < 0.02) {
@@ -178,18 +180,18 @@ PRIMARY_MODEL <- PRIMARY_MODEL_ID
 MODEL_LABELS <- c(A_technical = "Technical covariates",
                   B_technical_context = "+ genomic context")
 
-FIG6 <- paste0("figure6_gwas_nongenetic_axis",
+FIG5 <- paste0("figure5_gwas_nongenetic_axis",
                if (cohort == "AA") "" else paste0("_", cohort))
 
 ## ------------------------------------------------- a. the age gradient
 age_panel <- panel_aging_primary(age$per)
 pAge <- age_panel$plot
-legend_note(run_dir, FIG6, "a", paste(
+legend_note(run_dir, FIG5, "a", paste(
     age_panel$note, "Gating sensitivities are in figureS_aging_axis b."))
 
 ## ------------------------------------------- b. the exposure gradients
 pEnv <- panel_environmental(env$rel, env$LIM, legend = FALSE)
-legend_note(run_dir, FIG6, "b", env$cap)
+legend_note(run_dir, FIG5, "b", env$cap)
 
 ## ------------------------------- c. every trait, grouped by GWAS category
 dist <- traits[in_distribution == TRUE & model == PRIMARY_MODEL &
@@ -219,7 +221,7 @@ pA <- ggplot(dist, aes(estimate, category)) +
     labs(x = "Axis estimate: trait-linked VMRs vs background (score SD)",
          y = NULL, caption = "Dashed line, schizophrenia") +
     BASE_THEME + NO_TITLES + GRID_Y + KEY_THEME
-legend_note(run_dir, FIG6, "c", paste0(
+legend_note(run_dir, FIG5, "c", paste0(
     "One point per trait (n = ", scz$n_traits_in_distribution[1], " traits with ",
     "10 or more lead variants), grouped by GWAS category; dashed line, ",
     "schizophrenia. GWAS loci were defined from European or European-dominated ",
@@ -244,7 +246,7 @@ pB <- ggplot(scz, aes(y = region)) +
     scale_y_discrete(limits = rev, expand = expansion(add = c(0.5, 0.8))) +
     labs(x = "Axis estimate (score SD)", y = NULL) +
     BASE_THEME + NO_TITLES + GRID_Y
-legend_note(run_dir, FIG6, "d", paste(
+legend_note(run_dir, FIG5, "d", paste(
     "Grey bar, interquartile range of the trait distribution; tick, its median;",
     "point, schizophrenia, with the share of traits whose estimate is lower.",
     "Psychiatric and other traits are contrasted in",
@@ -283,7 +285,7 @@ pD <- ggplot(ax, aes(region, alab, fill = spearman_rho)) +
           axis.ticks = element_blank(), legend.key.width = unit(0.9, "cm"),
           legend.key.height = unit(0.25, "cm"),
           axis.text.x = element_text(angle = 35, hjust = 1))
-legend_note(run_dir, FIG6, "e", paste0(
+legend_note(run_dir, FIG5, "e", paste0(
     "Spearman correlation across traits between a trait's axis depletion and the ",
     "enrichment of its loci for each annotation, in all VMRs and under the ",
     "high-mappability restriction. No trait reaches q < 0.05 for LINE/L1 ",
@@ -299,7 +301,7 @@ legend_note(run_dir, FIG6, "e", paste0(
 ## half-width rows have to stay nested to keep their widths, so the key is
 ## carried by panel c (its own row); b and e are built without one, and a and
 ## d encode region on their own axes.
-STEM <- FIG6
+STEM <- FIG5
 
 figure <- (
     ((pAge | pEnv) + plot_layout(widths = c(0.8, 1.2))) /
@@ -361,7 +363,7 @@ sd(summ, "trait_distribution_summary",
           "psychiatric-vs-other Wilcoxon p is ", WIL_TXT, "; stages 17/18 QUALIFY ",
           "Module 09 and change neither of its decisions"))
 
-message("[done] Figure 6 written to ", fig_dir)
+message("[done] Figure 5 written to ", fig_dir)
 
 #### Reproducibility information ####
 print("Reproducibility information:")

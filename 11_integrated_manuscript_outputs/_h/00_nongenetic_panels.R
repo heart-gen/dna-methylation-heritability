@@ -1,14 +1,14 @@
 #### 11_integrated_manuscript_outputs / 00_nongenetic_panels: shared panels ####
 ##
 ## Three panels are rendered in two figures each. The age gradient and the
-## exposure gradients open Figure 6, where the low end of the local
+## exposure gradients open Figure 5, where the low end of the local
 ## genetic-control axis is read against non-genetic variation and then against
 ## complex-trait loci, and they also anchor their own supplementary figures
 ## (figureS_aging_axis a, figureS_environmental_axis), which keep the
-## sensitivity detail. The psychiatric-vs-other contrast left Figure 6 for
+## sensitivity detail. The psychiatric-vs-other contrast left Figure 5 for
 ## figureS_schizophrenia_application d on 2026-10-22.
 ##
-## One builder per panel, sourced by 09_figure6_gwas_nongenetic_axis.R and
+## One builder per panel, sourced by 09_figure5_gwas_nongenetic_axis.R and
 ## 11_supplementary_figures.R. Two copies of a panel is how v1's figures
 ## drifted apart (00_figure_theme.R, header), so the loaders and the guards
 ## that used to sit inline in the supplementary builder live here once.
@@ -73,7 +73,7 @@ load_aging <- function(cohort, regions) {
     list(runs = unname(AGE), per = per, gat = gat, qrt = qrt, token = token)
 }
 
-#' The primary age gradient per region: Figure 6a and figureS_aging_axis a.
+#' The primary age gradient per region: Figure 5a and figureS_aging_axis a.
 panel_aging_primary <- function(per) {
     plot <- ggplot(per, aes(primary_estimate, region, colour = region)) +
         geom_vline(xintercept = 0, colour = PAL_NULL, linewidth = 0.35) +
@@ -100,7 +100,7 @@ panel_aging_primary <- function(per) {
 ##
 ## Exploratory and gated on acceptance (AGENTS.md 6). The supplementary builder
 ## asks to SKIP when the acceptance rows are missing, so one blocked upstream
-## does not stop the other supplements; Figure 6 cannot be assembled without
+## does not stop the other supplements; Figure 5 cannot be assembled without
 ## the panel and stops instead.
 load_environmental <- function(cohort, regions, run_dir,
                                skip_if_unaccepted = FALSE) {
@@ -183,9 +183,9 @@ load_environmental <- function(cohort, regions, run_dir,
          rel = rel, LIM = LIM, cap = cap)
 }
 
-#' Stage B exposure gradients: Figure 6b and figureS_environmental_axis.
+#' Stage B exposure gradients: Figure 5b and figureS_environmental_axis.
 #'
-#' `legend = FALSE` drops the region key: inside Figure 6 the key is drawn once
+#' `legend = FALSE` drops the region key: inside Figure 5 the key is drawn once
 #' for the whole figure from panel e, and a second copy over this panel is what
 #' patchwork produced when both were left on. Standalone, the panel keeps it.
 panel_environmental <- function(rel, LIM, legend = TRUE) {
@@ -204,7 +204,7 @@ panel_environmental <- function(rel, LIM, legend = TRUE) {
         coord_cartesian(xlim = LIM) +
         scale_colour_manual(values = REGION_COLORS, name = NULL,
                             guide = if (legend) "legend" else "none") +
-        ## Two lines: at Figure 6's half width the one-line title was clipped.
+        ## Two lines: at Figure 5's half width the one-line title was clipped.
         labs(x = "Exposure-explained variance gradient\nper SD of rank",
              y = NULL, caption = paste0(SIG_KEY, "   ? undetermined")) +
         BASE_THEME + NO_TITLES + GRID_Y + KEY_THEME +
@@ -217,7 +217,7 @@ panel_environmental <- function(rel, LIM, legend = TRUE) {
 ## indistinguishable from the rest. A null with one number per region, it was
 ## the main figure's panel c until the age and exposure gradients took its
 ## place; the headline it supports (schizophrenia is a typical trait) still
-## stands in Figure 6d, and the contrast itself is figureS_schizophrenia_application d.
+## stands in Figure 5d, and the contrast itself is figureS_schizophrenia_application d.
 panel_psychiatric_vs_other <- function(traits, summ, model_id) {
     psy <- traits[in_distribution == TRUE & model == model_id & is.finite(estimate)]
     ## Short labels: "Psychiatric-neurologic" and "All other traits" overlapped at

@@ -9,8 +9,8 @@
 ## Figures written here
 ##   figureS_partitioned_heritability   Module 06, the accepted cells plus the
 ##                                      accepted non-gating positive control
-##   figureS_aging_axis                 Module 09b; panel a shared with Figure 6a
-##   figureS_environmental_axis         Module 10; shared with Figure 6b
+##   figureS_aging_axis                 Module 09b; panel a shared with Figure 5a
+##   figureS_environmental_axis         Module 10; shared with Figure 5b
 ##
 ## Each is written independently, so one blocked upstream does not stop the
 ## others.
@@ -274,7 +274,7 @@ write_source_data(ext[, .(series, annotation, role, region, trait, trait_label,
 ## sensitivity arms get a PANEL rather than a footnote, and the figure must
 ## not be readable as a clean aging result whatever the arms do.
 ##
-## The primary-gradient panel is shared with Figure 6a (00_nongenetic_panels.R),
+## The primary-gradient panel is shared with Figure 5a (00_nongenetic_panels.R),
 ## which also carries the loader, its guards and the verdict tokens that used
 ## to sit inline here. Panel b, the gating sensitivities, is this figure's own.
 age <- load_aging(cohort, regions)
@@ -399,7 +399,7 @@ write_source_data(qrt, paste0(S2, "_quartiles"), unname(AGE),
 ## Exploratory and gated on acceptance (AGENTS.md 6). If the acceptance rows
 ## are not in the Module 10 README this block is SKIPPED with a message rather
 ## than failing the run -- the other supplements do not depend on it. The
-## panel is shared with Figure 6b (00_nongenetic_panels.R), which carries the
+## panel is shared with Figure 5b (00_nongenetic_panels.R), which carries the
 ## loader, its guards and the derived caption.
 env <- load_environmental(cohort, regions, run_dir, skip_if_unaccepted = TRUE)
 
@@ -784,7 +784,7 @@ legend_note(run_dir, S4, "c", paste(
     "composite rule. An index SNP is not a causal variant, and no panel claims",
     "mediation."))
 ## d. psychiatric vs other traits, displaced from the main figure on
-## 2026-10-22 when Figure 6 took the age and exposure gradients. The stage-17
+## 2026-10-22 when Figure 5 took the age and exposure gradients. The stage-17
 ## tables are module-level (_m/combined/); the per-region runs resolved above
 ## are what certifies they were built on accepted input, and the unaccepted
 ## flag is checked rather than assumed (AGENTS.md 6).
@@ -807,7 +807,7 @@ summ17   <- stage17(sprintf("scz-negative-control-summary-%s.tsv", cohort))
 psy <- panel_psychiatric_vs_other(traits17, summ17, STAGE17_PRIMARY_MODEL)
 pZ4 <- psy$plot
 legend_note(run_dir, S4, "d", paste(
-    psy$note, "Schizophrenia's place in the full trait distribution is Figure 6d."))
+    psy$note, "Schizophrenia's place in the full trait distribution is Figure 5d."))
 
 save_figure((pZ1 / pZ2 / pZ3 / pZ4) + plot_layout(heights = c(0.7, 0.9, 1.1, 0.75)) +
                 fig_tags() & TAG_THEME,
