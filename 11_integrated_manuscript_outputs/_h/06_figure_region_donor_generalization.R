@@ -344,8 +344,10 @@ dg[, region_lab := factor(region_lab,
 dg[, region_col := as_region(region)]
 
 pD <- ggplot(dg, aes(y = region_lab)) +
+    ## A thin guide to the ceiling, as in Figure 2f: a wide grey bar read as an
+    ## interval (PI, 2026-12-10). The concordance has no interval here.
     geom_segment(aes(x = 0.6, xend = reliability_ceiling, yend = region_lab),
-                 colour = "grey88", linewidth = 2.4, lineend = "butt") +
+                 colour = "grey70", linewidth = 0.4, lineend = "butt") +
     geom_point(aes(x = reliability_ceiling), shape = 124, size = 4.5,
                colour = PAL_CHARCOAL) +
     geom_point(aes(x = spearman_score, colour = region_col), size = 2.4) +
