@@ -154,7 +154,10 @@ load_environmental <- function(cohort, regions, run_dir,
     ## ratio exists and its estimate is not on the same scale.
     rel <- eax[primary_scale != "raw"]
     rel[, fam := factor(fam, levels = unique(rel[order(primary_beta), fam]))]
-    rel[, stars := data.table::fifelse(fdr_call_undetermined, "?",
+    ## An undetermined call is drawn as an open circle with no stars (PI,
+    ## 2026-12-10), the encoding Figure 3 uses for an estimate that is not
+    ## robust, rather than a "?" beside the interval.
+    rel[, stars := data.table::fifelse(fdr_call_undetermined, "",
                                        sig_stars(primary_fdr))]
 
     ## One null family (dlpfc marital_status, the family the retired
@@ -174,7 +177,8 @@ load_environmental <- function(cohort, regions, run_dir,
     cap <- paste(
         paste0("Exploratory; x axis clipped to [", LIM[1], ", ", LIM[2],
                "], estimates outside it printed in full. Stars give the FDR call; ",
-               "? marks a call that is undetermined across bootstrap seeds."),
+               "an open circle without stars marks a call that is undetermined ",
+               "across bootstrap seeds."),
         if (n_reportable == 0L) paste0(
             "Signed gradients only: no family passes the relative-magnitude gate (0 of ",
             n_fam, "; max denominator z = ", sprintf("%.2f", max_den_z),
@@ -195,12 +199,15 @@ load_environmental <- function(cohort, regions, run_dir,
 #' for the whole figure from panel e, and a second copy over this panel is what
 #' patchwork produced when both were left on. Standalone, the panel keeps it.
 panel_environmental <- function(rel, LIM, legend = TRUE) {
-    ggplot(rel, aes(primary_beta, fam, colour = region)) +
+    ## group = region: the shape mapping must not split the dodge groups, or
+    ## a point would leave its interval.
+    ggplot(rel, aes(primary_beta, fam, colour = region, group = region)) +
         geom_vline(xintercept = 0, colour = PAL_NULL, linewidth = 0.35) +
         errorbar_h(aes(xmin = primary_ci_lower, xmax = primary_ci_upper),
                    position = position_dodge(width = 0.72), linewidth = 0.4,
                    show.legend = FALSE) +
-        geom_point(size = 1.5, position = position_dodge(width = 0.72)) +
+        geom_point(aes(shape = fdr_call_undetermined), size = 1.5, fill = "white",
+                   stroke = 0.6, position = position_dodge(width = 0.72)) +
         geom_text(aes(x = pmin(primary_ci_upper, LIM[2]), label = stars),
                   position = position_dodge(width = 0.72),
                   hjust = -0.25, vjust = 0.75, size = 2.5, show.legend = FALSE) +
@@ -210,9 +217,11 @@ panel_environmental <- function(rel, LIM, legend = TRUE) {
         coord_cartesian(xlim = LIM) +
         scale_colour_manual(values = REGION_COLORS, name = NULL,
                             guide = if (legend) "legend" else "none") +
+        scale_shape_manual(values = c(`FALSE` = 16, `TRUE` = 21), guide = "none") +
         ## Two lines: at Figure 5's half width the one-line title was clipped.
         labs(x = paste0("Exposure-explained variance gradient\n", LAB_PER_SD),
-             y = NULL, caption = paste0(SIG_KEY, "   ? undetermined")) +
+             y = NULL, caption = paste0(SIG_KEY, if (any(rel$fdr_call_undetermined))
+                 "   \u25cb FDR call undetermined" else "")) +
         BASE_THEME + NO_TITLES + GRID_Y + KEY_THEME +
         theme(legend.position = "top", legend.margin = margin(0, 0, -4, 0))
 }
