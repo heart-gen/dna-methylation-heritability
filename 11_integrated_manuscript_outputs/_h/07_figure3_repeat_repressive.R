@@ -13,8 +13,13 @@
 ##   c  H3K9me3 and LINE/L1 by decile
 ##   d  CoRSIV overlap by decile (the non-gating Module 04 stage 12 run)
 ##   e  share of each claimed association retained without CoRSIVs
-## The matrix of every sensitivity analysis (panel c of the accepted figure,
-## with the two CoRSIV rows) is written as figureS_chromatin_sensitivity.
+## Fig. S7 is written here as figureS_chromatin_sensitivity:
+##   a  the matrix of every sensitivity analysis (panel c of the accepted
+##      figure, with the two CoRSIV rows)
+##   b  the CoRSIV exclusion forest, formerly panel b of figureS_corsiv_exclusion
+##      (stage 13, run fig-AA-corsiv-20261202-b), drawn unchanged from the same
+##      CoRSIV run so S7 needs no pdfLaTeX composite. That figure's census panel
+##      is now Figure 3d; its decile panel is still Fig. S8.
 ##
 ## WHAT THIS FIGURE MAY AND MAY NOT SAY
 ## The permitted claim per outcome is read from the run's
@@ -571,6 +576,57 @@ legend_note(run_dir, FIGS_SENS, "a", paste(
     "of, a published CoRSIV (", corsiv_run, ").",
     if (is.null(nf_cap)) "" else nf_cap))
 
+## ------------------------------- Fig. S7b. the CoRSIV exclusion forest
+## Panel b of stage 13's figure, moved here with its encoding unchanged: six
+## outcomes, the three VMR sets, 95% intervals from the delete-one-chromosome
+## jackknife, and the status of each outcome-region from the CoRSIV config's
+## claim regions (a region outside an outcome's claim is open; caudate LINE/L1
+## is faded).
+ccfg <- load_config("corsiv")
+c_aside <- load_config("repeat_annotations")$interpretation$technically_confounded_regions
+F_OUTCOMES <- c(quiescent_frac = "Quiescent", line_l1_frac = "LINE/L1",
+                h3k9me3_frac = "H3K9me3", accessible_frac = "Accessible",
+                h3k27ac_frac = "H3K27ac", atac_union_frac = "ATAC (union)")
+F_SETS <- c(all = "All VMRs", exclude_corsiv_overlap = "Excluding CoRSIV overlap",
+            exclude_corsiv_10kb = paste0("Excluding \u00b1", CORSIV_KB, " kb of a CoRSIV"))
+F_COLORS <- setNames(c(PAL_CHARCOAL, PAL_POS, PAL_NEG), unname(F_SETS))
+F_SHAPES <- c(supported = 16, below_gate = 21, set_aside = 16)
+F_ALPHA  <- c(supported = 1, below_gate = 1, set_aside = 0.35)
+f_status <- function(outcome, region) {
+    in_claim <- mapply(function(o, r) r %in% unlist(ccfg$reading_rule$claim_regions[[o]]),
+                       outcome, region)
+    aside <- mapply(function(o, r) r %in% unlist(c_aside[[o]]), outcome, region)
+    fifelse(aside, "set_aside", fifelse(in_claim, "supported", "below_gate"))
+}
+fb <- cas[outcome %in% names(F_OUTCOMES) & is.finite(estimate)]
+stopifnot(setequal(fb$vmr_set, names(F_SETS)), nrow(fb) == 54L)
+fb[, `:=`(lo = estimate - 1.96 * se_jackknife, hi = estimate + 1.96 * se_jackknife)]
+fb[, status := f_status(outcome, region)]
+fb[, Region := as_region(region)]
+## Reversed so the dodge puts "All VMRs" on top within each outcome.
+fb[, set := factor(F_SETS[vmr_set], levels = rev(unname(F_SETS)))]
+fb[, flab := factor(F_OUTCOMES[outcome], levels = rev(unname(F_OUTCOMES)))]
+f_dodge <- position_dodge(width = 0.66)
+pF <- ggplot(fb, aes(estimate, flab, colour = set, alpha = status)) +
+    geom_vline(xintercept = 0, colour = PAL_NULL, linewidth = 0.4) +
+    errorbar_h(aes(xmin = lo, xmax = hi), linewidth = 0.45, position = f_dodge) +
+    geom_point(aes(shape = status), size = 1.4, fill = "white", stroke = 0.5,
+               position = f_dodge) +
+    facet_wrap(~ Region, nrow = 1) +
+    scale_colour_manual(values = F_COLORS, name = NULL, breaks = unname(F_SETS)) +
+    scale_shape_manual(values = F_SHAPES, guide = "none") +
+    scale_alpha_manual(values = F_ALPHA, guide = "none") +
+    scale_x_continuous(breaks = c(-0.5, 0, 0.5)) +
+    labs(x = "Log-odds of annotation overlap per SD of relative local genetic influence",
+         y = NULL) +
+    BASE_THEME + GRID_X + NO_TITLES +
+    theme(legend.position = "bottom", legend.direction = "horizontal")
+legend_note(run_dir, FIGS_SENS, "b", paste0(
+    "The primary-model coefficient on all VMRs, without VMRs overlapping a ",
+    "published CoRSIV, and without VMRs within ", CORSIV_KB, " kb of one, with ",
+    "95% intervals from the delete-one-chromosome jackknife; open, a region ",
+    "outside the outcome's claim; faded, caudate LINE/L1 (", corsiv_run, ")."))
+
 ## ------------------------------------------------------------------ assemble
 STEM <- FIG3
 ## free(): panel a's left-hand role strips otherwise set the axis column for
@@ -580,7 +636,8 @@ figure <- (free(pA) / pB / row3) +
     plot_layout(heights = c(1.55, 0.95, 1)) +
     fig_tags() & TAG_THEME_HEADED
 save_figure(figure, STEM, width = FIG_WIDTH_FULL, height = 8.2, fig_dir = fig_dir)
-save_figure(pS, FIGS_SENS, width = FIG_WIDTH_FULL, height = 3.0, fig_dir = fig_dir)
+save_figure((pS / pF) + plot_layout(heights = c(1, 1.15)) + fig_tags() & TAG_THEME,
+            FIGS_SENS, width = FIG_WIDTH_FULL, height = 6.6, fig_dir = fig_dir)
 
 ## ---------------------------------------------------------- source data
 runs_used <- unname(RRA)
@@ -641,6 +698,12 @@ sd(sens[, c(KEEP, "set_aside"), with = FALSE], "panel_a",
           "exclude_corsiv_10kb from ", corsiv_run, " (its vmr_set; analysis_set == ",
           "'primary'; se = se_hc3, p = p_hc3, q not defined: non-gating)"),
    runs = c(runs_used, corsiv_run), stem = FIGS_SENS)
+sd(fb[, .(region, outcome, vmr_set, n, estimate, se_jackknife, p_jackknife, lo, hi,
+          status)], "panel_b", "results/corsiv-exclusion-association.tsv",
+   paste0("analysis_set == 'primary'; six outcomes; 95% interval = estimate +/- ",
+          "1.96 jackknife SE; status from the corsiv config's claim regions ",
+          "(as stage 13's panel b)"),
+   runs = corsiv_run, stem = FIGS_SENS)
 
 message("[done] Figure 3 and ", FIGS_SENS, " written to ", fig_dir)
 
