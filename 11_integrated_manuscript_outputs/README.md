@@ -287,6 +287,32 @@ run" panel, keeping the letters aligned with the AA figure, and ships no source
 data. A partial set still stops at `require_accepted_upstream()`. Accepted as is
 by the PI on 2026-10-06; running Module 03 on the pooled arm was not requested.
 
+## Figure 4c's example pairs are recomputed and gated (2026-12-10)
+
+Module 07 stores pair statistics (r, p, FDR) but not the per-donor residuals
+behind them, so `_h/08a_figure4_coupling_examples.R` recomputes the two pairs
+Figure 4c draws and writes them to the run's `tables/`. It reads Module 07's
+helpers and config from the accepted run's own `code/` snapshot and repeats
+stage 02's donor set and covariate residualisation. It then **stops unless each
+pair's recomputed r, donor count and residual df equal Module 07's stored row**
+(r to 1e-8). The builder stops if the tables are missing, so the figure cannot
+render with an example that did not reproduce. On 2026-12-10 both reproduced
+to ten decimals (n = 118, df = 103).
+
+- The rule is fixed in code. In DLPFC (caudate is confounded with batch),
+  among top-decile pairs significant at the pair-level FDR, it takes the pair
+  with the median FDR, ties broken by IDs. The unfiltered rule picked two
+  unnamed lncRNAs, so candidates are now limited to protein-coding genes
+  (GENCODE biotype from the annotation beside the region's gene assay; for a
+  splicing event, the gene it belongs to). This picks HLA-C expression and a
+  ZNF419 alternative 3' splice site.
+- The step loads the DLPFC PSI object (555 MB compressed, about 4.6 GB peak)
+  and runs inside the figure job, before `08_figure4_meqtl_coupling.R`. Don't
+  run it on a login node.
+- Donors are indexed, never named, in what it writes. The legend states that a
+  coupled pair is a correlation in donors, not evidence that methylation
+  regulates the gene (Module 07's forbidden claim).
+
 ## Figure 3 with the CoRSIV rows (2026-12-02)
 
 At the PI's request, Figure 3 panel c now shows the Module 04 CoRSIV exclusion
