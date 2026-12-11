@@ -130,24 +130,24 @@ add("")
 add("Module 02 decision: `", decision_of("02_local_genetic_variance"), "`. The ",
     "endpoint is a within-cell relative rank; no absolute locus PVE and no ",
     "class may be reported.")
-den <- src("figureS_local_control_denominators", "panel_a")
+den <- src("figureS_score_qc", "panel_a")
 add("- Eligible VMRs: ", per_region(den[status == "Eligible"], function(r) int(r$n)),
     "; excluded: ", per_region(den[status == "Excluded"], function(r) int(r$n)),
-    " ", key("figureS_local_control_denominators", "a"), ".")
-f2c <- src("figure2_local_genetic_control", "panel_b")
+    " ", key("figureS_score_qc", "a"), ".")
+f2c <- src("figure2_local_genetic_control", "panel_e")
 add("- Cross-region rank concordance (Spearman, shared VMRs): ",
     paste(sprintf("%s rho %s [%s, %s], n = %s", f2c$pair, num(f2c$rho),
                   num(f2c$lo), num(f2c$hi), int(f2c$n)), collapse = "; "),
-    " ", key("figure2_local_genetic_control", "b"), ". Ordering agreement only; ",
+    " ", key("figure2_local_genetic_control", "e"), ". Ordering agreement only; ",
     "levels are not compared across regions.")
-f2b <- src("figure1_held_out_prediction", "panel_a")
+f2b <- src("figure2_local_genetic_control", "panel_d")
 top <- f2b[as.integer(decile) == max(as.integer(decile))]
 bot <- f2b[as.integer(decile) == min(as.integer(decile))]
 add("- Held-out local SNP prediction (end-to-end out-of-fold R2, Module 03): ",
     "median in the top rank decile ", per_region(top, function(r) num(r$median, 3)),
     "; in the bottom decile ", per_region(bot, function(r) pv(r$median)),
     ", with ", per_region(bot, function(r) paste0(int(r$n_r2_negative), "/", int(r$n))),
-    " negative values retained ", key("figure1_held_out_prediction", "a"), ".")
+    " negative values retained ", key("figure2_local_genetic_control", "d"), ".")
 if (any(registry$figure == "figureS_cis_greml_sensitivity")) {
     cex <- src("figureS_cis_greml_sensitivity", "existence")
     cod <- src("figureS_cis_greml_sensitivity", "panel_b")
@@ -198,19 +198,38 @@ add("- Outside the BH family (contrasts, specificity control, descriptive), per-
 add("")
 add("## 4. CpG meQTL burden and transcription/splicing coupling")
 add("")
-f4b <- src("figure4_meqtl_burden_coupling", "panel_b")
-add("- meQTL burden per SD of rank (quasibinomial): ",
-    per_region(f4b, function(r) paste0(num(r$estimate), " (SE ", num(r$se, 3),
-                                       ", distal-null lambda ",
+f4a <- src("figure4_meqtl_burden_coupling", "panel_a_slopes")
+add("- cis-meQTL burden per SD of relative local genetic influence (quasibinomial): ",
+    per_region(f4a, function(r) paste0(num(r$estimate), " (95% CI ", num(r$lo), "-",
+                                       num(r$hi), ", ", r$interval,
+                                       "; distal-null lambda ",
                                        num(r$genomic_inflation_lambda, 3), ")")),
-    " ", key("figure4_meqtl_burden_coupling", "b"),
+    " ", key("figure4_meqtl_burden_coupling", "a"),
     ". Convergent evidence from the same donors, not independent replication.")
-f4c <- src("figure4_meqtl_burden_coupling", "panel_c")
-fam <- f4c[in_fdr_family %in% c(TRUE, "TRUE")]
+f4b <- src("figure4_meqtl_burden_coupling", "panel_b")
+for (m in unique(f4b$modality)) {
+    d <- f4b[modality == m, .(n = sum(n), n_coupled = sum(n_coupled),
+                              lo = frac[decile == 1], hi = frac[decile == 10]),
+             by = region]
+    add("- Coupled VMRs, ", m, " (descriptive): ",
+        per_region(d, function(r) paste0(int(r$n_coupled), " of ", int(r$n),
+                                         " (decile 1 ", pct(r$lo), ", decile 10 ",
+                                         pct(r$hi), ")")),
+        " ", key("figure4_meqtl_burden_coupling", "b"), ".")
+}
+f4c <- src("figure4_meqtl_burden_coupling", "panel_c_selection")
+add("- Example coupled pairs (", unique(f4c$rule), "): ",
+    paste(sprintf("%s %s with %s, r = %s (FDR %s, n = %s)", f4c$modality, f4c$vmr_id,
+                  f4c$gene_symbol, num(f4c$r), pv(f4c$fdr), f4c$n_donors),
+          collapse = "; "),
+    " ", key("figure4_meqtl_burden_coupling", "c"),
+    ". A correlation in donors, not a regulatory claim.")
+f4d <- src("figure4_meqtl_burden_coupling", "panel_d")
+fam <- f4d[in_fdr_family %in% c(TRUE, "TRUE")]
 add("- Coupling tests in each region's FDR family reaching q < 0.05: ",
     per_region(fam[, .(n_sig = sum(q < 0.05, na.rm = TRUE), n = .N), by = region],
                function(r) paste0(r$n_sig, " of ", r$n)),
-    " ", key("figure4_meqtl_burden_coupling", "c"), ".")
+    " ", key("figure4_meqtl_burden_coupling", "d"), ".")
 cd <- src("figure4_meqtl_burden_coupling", "coupling_decision")
 add("- Permitted claim: \"", unique(cd$permitted_claim), "\"; forbidden: \"",
     unique(cd$forbidden_claim), "\" ", key("figure4_meqtl_burden_coupling_coupling_decision"), ".")
@@ -275,27 +294,32 @@ add("")
 add("## 6. GWAS loci and the local genetic-control axis")
 add("")
 add("Module 09 decision: `", decision_of("09_schizophrenia_gwas_loci"), "`.")
-f5b <- src("figure6_gwas_nongenetic_axis", "panel_d")
-f5c <- src("figureS_schizophrenia_application", "panel_d")
+## Since the 2026-12-10 redesign schizophrenia's place in the distribution is
+## drawn in Figure 5c, from the summary table; the psychiatric contrast and
+## the annotation matrix are figureS_schizophrenia_application c and d.
+f5b <- src("figure5_gwas_nongenetic_axis", "trait_distribution_summary")
+f5b <- f5b[model == "A_technical"]
+stopifnot(nrow(f5b) == 3L)
+f5c <- src("figureS_schizophrenia_application", "panel_c")
 add("- VMRs near trait-associated GWAS loci sit lower on the axis, and ",
     "schizophrenia is a typical example: its percentile among ",
     unique(f5b$n_traits_in_distribution), " traits is ",
     per_region(f5b, function(r) pct(r$scz_percentile_in_distribution, 0)),
-    " ", key("figure6_gwas_nongenetic_axis", "d"),
+    " ", key("figure5_gwas_nongenetic_axis", "c"),
     "; psychiatric vs other traits, Wilcoxon p ",
     per_region(f5c, function(r) pv(r$psychiatric_vs_other_wilcoxon_p)),
-    " ", key("figureS_schizophrenia_application", "d"), ".")
+    " ", key("figureS_schizophrenia_application", "c"), ".")
 add("- GWAS loci were defined from European-ancestry or European-dominated ",
     "summary statistics; the limitation attaches to the locus definition, ",
     "not to the axis, which is a within-cohort rank.")
-f5d <- src("figure6_gwas_nongenetic_axis", "panel_e")
+f5d <- src("figureS_schizophrenia_application", "panel_d")
 add("- What a trait's depletion tracks (technical adjustment, axis-link ",
     "Spearman, all-VMR arm): ",
     paste(vapply(split(f5d[arm == "all_vmrs"], f5d[arm == "all_vmrs"]$annotation),
                  function(d) paste0(d$annotation[1], " ",
                                     per_region(d, function(r) num(r$spearman_rho))),
                  character(1)), collapse = "; "),
-    " ", key("figure6_gwas_nongenetic_axis", "e"), ".")
+    " ", key("figureS_schizophrenia_application", "d"), ".")
 l1 <- f5d[arm == "all_vmrs" & grepl("line_l1", annotation)]
 l1_hm <- f5d[arm == "high_mappability" & grepl("line_l1", annotation)]
 add("- LINE/L1 licenses no repeat statement here: its axis-link correlation is ",
@@ -304,7 +328,7 @@ add("- LINE/L1 licenses no repeat statement here: its axis-link correlation is "
     if (nrow(l1_hm)) paste0(" and under the high-mappability restriction reads ",
                             per_region(l1_hm, function(r) num(r$spearman_rho)),
                             " (q ", paste(pv(l1_hm$q), collapse = "/"), ")") else "",
-    " ", key("figure6_gwas_nongenetic_axis", "e"), ".")
+    " ", key("figureS_schizophrenia_application", "d"), ".")
 
 ## ------------------------------------------------------------- 7. aging
 ## PI decision T27 (2026-10-01): the aging result is REPORTED in the main text;

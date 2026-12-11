@@ -9,8 +9,10 @@
 ## Figures written here
 ##   figureS_partitioned_heritability   Module 06, the accepted cells plus the
 ##                                      accepted non-gating positive control
-##   figureS_aging_axis                 Module 09b; panel a shared with Figure 6a
-##   figureS_environmental_axis         Module 10; shared with Figure 6b
+##   figureS_aging_axis                 Module 09b; panel a shared with Figure 5a
+##   figureS_environmental_axis         Module 10; shared with Figure 5b
+##   figureS_schizophrenia_application  Module 09; c-e are the trait-level panels
+##                                      (d and e moved from Figure 5, 2026-12-10)
 ##
 ## Each is written independently, so one blocked upstream does not stop the
 ## others.
@@ -25,6 +27,8 @@ source(file.path(V2_ROOT, "11_integrated_manuscript_outputs", "_h",
                  "00_figure_theme.R"))
 source(file.path(V2_ROOT, "11_integrated_manuscript_outputs", "_h",
                  "00_nongenetic_panels.R"))
+source(file.path(V2_ROOT, "11_integrated_manuscript_outputs", "_h",
+                 "00_coupling_examples.R"))
 
 suppressPackageStartupMessages({
     library(patchwork)
@@ -274,7 +278,7 @@ write_source_data(ext[, .(series, annotation, role, region, trait, trait_label,
 ## sensitivity arms get a PANEL rather than a footnote, and the figure must
 ## not be readable as a clean aging result whatever the arms do.
 ##
-## The primary-gradient panel is shared with Figure 6a (00_nongenetic_panels.R),
+## The primary-gradient panel is shared with Figure 5a (00_nongenetic_panels.R),
 ## which also carries the loader, its guards and the verdict tokens that used
 ## to sit inline here. Panel b, the gating sensitivities, is this figure's own.
 age <- load_aging(cohort, regions)
@@ -399,7 +403,7 @@ write_source_data(qrt, paste0(S2, "_quartiles"), unname(AGE),
 ## Exploratory and gated on acceptance (AGENTS.md 6). If the acceptance rows
 ## are not in the Module 10 README this block is SKIPPED with a message rather
 ## than failing the run -- the other supplements do not depend on it. The
-## panel is shared with Figure 6b (00_nongenetic_panels.R), which carries the
+## panel is shared with Figure 5b (00_nongenetic_panels.R), which carries the
 ## loader, its guards and the derived caption.
 env <- load_environmental(cohort, regions, run_dir, skip_if_unaccepted = TRUE)
 
@@ -661,7 +665,7 @@ if (cohort == ccfg$cohort && file.exists(cgs_f("existence"))) {
 ## The schizophrenia locus evidence, displaced here from Figure 5. Module 09's
 ## decision 2 is scz_application_retention = RETAIN_MAIN_TEXT and that is
 ## honoured in Figure 5, where schizophrenia appears as a marked example among
-## the other 62 traits. What belongs in the supplement is the locus-level
+## the 63 other traits. What belongs in the supplement is the locus-level
 ## detail, which is specific to this trait and would otherwise crowd out the
 ## trait-general result the main figure exists to show.
 ##
@@ -708,21 +712,25 @@ pZ1 <- ggplot(adj, aes(estimate, region, colour = region)) +
     geom_vline(xintercept = 0, colour = PAL_NULL, linewidth = 0.35) +
     errorbar_h(aes(xmin = lo, xmax = hi), linewidth = 0.45) +
     geom_point(size = 2.1) +
-    geom_text(aes(label = paste0(sig_stars(qvalue), "  n = ",
-                                 label_comma()(n_linked), " linked / ",
-                                 label_comma()(n_background), " background")),
-              x = Inf, hjust = 1.03, vjust = -1.0, size = 2.2,
+    ## Counts only: at half width the words would not fit; the caption names
+    ## the two numbers.
+    geom_text(aes(label = paste0(sig_stars(qvalue), "  ",
+                                 label_comma()(n_linked), " / ",
+                                 label_comma()(n_background))),
+              ## Anchored left, above each interval: anchored right, the
+              ## label ran across the zero line.
+              x = -Inf, hjust = -0.02, vjust = -1.0, size = 2.2,
               colour = "grey35") +
     scale_colour_manual(values = REGION_COLORS, guide = "none") +
     scale_y_discrete(limits = rev, expand = expansion(add = c(0.5, 0.9))) +
     scale_x_continuous(limits = c(min(adj$lo, 0) * 1.1, 0.05)) +
-    labs(x = "Log-odds of SCZ linkage per SD of the local SNP contribution rank",
-         y = NULL) +
+    labs(x = paste0("Log-odds of schizophrenia-locus proximity\n", LAB_PER_SD),
+         y = NULL, caption = "linked / background VMRs") +
     BASE_THEME + NO_TITLES + GRID_Y
 S4 <- paste0("figureS_schizophrenia_application", arm)
 legend_note(run_dir, S4, "a", paste(
     "Covariate-adjusted log-odds that a VMR is linked to a schizophrenia-risk",
-    "locus, per SD of the local SNP contribution rank, with 95% intervals;",
+    "locus, per SD of relative local genetic influence, with 95% intervals;",
     "adjusted for VMR length, CpG count, GC content and mappability. Negative:",
     "schizophrenia-linked VMRs sit lower on the local genetic-control axis. The",
     "depletion is trait-general (Figure 5); schizophrenia is a typical example."))
@@ -760,39 +768,20 @@ legend_note(run_dir, S4, "b", paste0(
     "is admixed African American. The caudate magnitude claim is not supported, ",
     "and caudate is batch-confounded."))
 
-## The prioritized loci, as an evidence grid rather than a table of ticks.
+## The prioritized-loci evidence grid (old panel c) is no longer drawn: the
+## manuscript shows those loci as a supplementary table and cropped the grid
+## out of this figure, so the figure now carries the manuscript's own layout
+## and needs no composite. Its rows are still written as source data.
 pri <- lev[prioritized %in% c(TRUE, "TRUE")]
-pri_long <- rbindlist(lapply(names(EV), function(k) {
-    pri[, .(region, locus = paste0(chrom, ":", index_snp), tier = EV[[k]],
-            has = get(k) %in% c(TRUE, "TRUE"))]
-}))
-pri_long[, tier := factor(tier, levels = unname(EV))]
 
-pZ3 <- ggplot(pri_long, aes(tier, locus, fill = has)) +
-    geom_tile(colour = "white", linewidth = 0.8) +
-    facet_wrap(~ region, nrow = 1, scales = "free_y") +
-    scale_fill_manual(values = c(`TRUE` = PAL_CHARCOAL, `FALSE` = "#EFEAE4"),
-                      labels = c(`TRUE` = "present", `FALSE` = "absent"),
-                      name = NULL) +
-    labs(x = NULL, y = NULL) +
-    BASE_THEME + NO_TITLES +
-    theme(legend.position = "top", legend.margin = margin(0, 0, -4, 0),
-          axis.text.x = element_text(angle = 35, hjust = 1, size = 7),
-          axis.text.y = element_text(size = 7))
-legend_note(run_dir, S4, "c", paste(
-    "Up to five prioritized loci per region under the prespecified ranked",
-    "composite rule. An index SNP is not a causal variant, and no panel claims",
-    "mediation."))
-## d. psychiatric vs other traits, displaced from the main figure on
-## 2026-10-22 when Figure 6 took the age and exposure gradients. The stage-17
-## tables are module-level (_m/combined/); the per-region runs resolved above
-## are what certifies they were built on accepted input, and the unaccepted
-## flag is checked rather than assumed (AGENTS.md 6).
+## The stage-17/18 tables are module-level (_m/combined/); the per-region runs
+## resolved above are what certifies they were built on accepted input, and
+## the unaccepted flag is checked rather than assumed (AGENTS.md 6).
 comb17 <- file.path(V2_ROOT, "09_schizophrenia_gwas_loci", "_m", "combined")
 stage17 <- function(f) {
     p <- file.path(comb17, f)
     if (!file.exists(p)) {
-        stop("Missing ", f, ". Stage 17 must be re-run WITHOUT --allow-unlocked: ",
+        stop("Missing ", f, ". Stages 17/18 must be re-run WITHOUT --allow-unlocked: ",
              "sbatch 09_schizophrenia_gwas_loci/_h/step_9_negative_controls.sh")
     }
     d <- fread(p)
@@ -804,14 +793,111 @@ stage17 <- function(f) {
 }
 traits17 <- stage17(sprintf("scz-negative-control-traits-%s.tsv", cohort))
 summ17   <- stage17(sprintf("scz-negative-control-summary-%s.tsv", cohort))
-psy <- panel_psychiatric_vs_other(traits17, summ17, STAGE17_PRIMARY_MODEL)
-pZ4 <- psy$plot
-legend_note(run_dir, S4, "d", paste(
-    psy$note, "Schizophrenia's place in the full trait distribution is Figure 6d."))
+axlink18 <- stage17(sprintf("scz-locus-architecture-axis-link-%s.tsv", cohort))
+arch18   <- stage17(sprintf("scz-locus-architecture-%s.tsv", cohort))
 
-save_figure((pZ1 / pZ2 / pZ3 / pZ4) + plot_layout(heights = c(0.7, 0.9, 1.1, 0.75)) +
+## c. psychiatric vs other traits, displaced from the main figure 2026-10-22.
+psy <- panel_psychiatric_vs_other(traits17, summ17, STAGE17_PRIMARY_MODEL)
+pZ3 <- psy$plot
+legend_note(run_dir, S4, "c", paste(
+    psy$note, "Schizophrenia's place in the full trait distribution is Figure 5c."))
+
+## d. what a trait's estimate tracks, every annotation, both mappability arms.
+## Moved from Figure 5e in the 2026-12-10 redesign; Figure 5d keeps accessible
+## chromatin in the all-VMR arm as a scatter.
+##
+## NO trait may reach q < 0.05 for LINE/L1 ENRICHMENT, in any region or arm.
+## This is the per-trait annotation test, NOT the axis-link Spearman -- that
+## correlation does have nominally significant LINE/L1 rows in the all_vmrs
+## arm, in inconsistent directions, which is why the high-mappability arm is
+## drawn beside it.
+l1 <- arch18[annotation %like% "line_l1" & !(skipped %in% c(TRUE, "TRUE"))]
+if (any(l1$q < 0.05, na.rm = TRUE)) {
+    stop("A trait now reaches q < 0.05 for LINE/L1 enrichment (",
+         sum(l1$q < 0.05, na.rm = TRUE), " of ", nrow(l1), " tests). ",
+         "Panel d is captioned on there being none; re-read stage 18.")
+}
+ANNOT_LABELS <- c(accessible_any = "Accessible", h3k27ac_any = "H3K27ac",
+                  bivalent_any = "Bivalent", h3k27me3_any = "H3K27me3",
+                  h3k9me3_any = "H3K9me3", quiescent_any = "Quiescent",
+                  line_l1_any = "LINE/L1")
+ARM_LABELS <- c(all_vmrs = "All VMRs", high_mappability = "High mappability")
+ax <- axlink18[adjustment == "technical" & annotation %in% names(ANNOT_LABELS)]
+ax[, region := as_region(region)]
+ax[, alab := factor(ANNOT_LABELS[annotation], levels = rev(unname(ANNOT_LABELS)))]
+ax[, armf := factor(ARM_LABELS[arm], levels = unname(ARM_LABELS))]
+ax[, stars := sig_stars(q)]
+## A tile matrix: the reading is a sign pattern -- active marks negative,
+## repressive marks positive, LINE/L1 nowhere -- and a diverging fill shows it
+## as two colour blocks. Stars carry q.
+pZ4 <- ggplot(ax, aes(region, alab, fill = spearman_rho)) +
+    geom_tile(colour = "white", linewidth = 0.6) +
+    geom_text(aes(label = stars), size = 2.6, colour = "grey15", vjust = 0.8,
+              show.legend = FALSE) +
+    facet_wrap(~ armf, nrow = 1) +
+    scale_fill_gradient2(low = "#2166AC", mid = "white", high = "#B2182B",
+                         midpoint = 0, limits = c(-0.75, 0.75), oob = scales::squish,
+                         name = "Spearman \u03c1", breaks = c(-0.5, 0, 0.5)) +
+    scale_x_discrete(expand = expansion(0)) +
+    labs(x = NULL, y = NULL, caption = SIG_KEY) +
+    BASE_THEME + NO_TITLES + KEY_THEME +
+    ## Upright region labels and the key underneath: angled labels and a side
+    ## key took the height and width the tiles need in a half-width row.
+    theme(panel.grid = element_blank(), axis.line = element_blank(),
+          axis.ticks = element_blank(), legend.position = "bottom",
+          legend.key.width = unit(0.7, "cm"), legend.key.height = unit(0.18, "cm"),
+          legend.title = element_text(size = 7.5, vjust = 0.9),
+          legend.text = element_text(size = 7), legend.margin = margin(-2, 0, 0, 0),
+          axis.text.x = element_text(size = 6.8))
+legend_note(run_dir, S4, "d", paste0(
+    "Spearman correlation across traits between a trait's estimate (Figure 5c) ",
+    "and the enrichment of its loci for each annotation, in all VMRs and under ",
+    "the high-mappability restriction; stars give BH q. No trait reaches ",
+    "q < 0.05 for LINE/L1 enrichment in any region or arm (0 of ", nrow(l1),
+    " tests); the LINE/L1 correlation is inconsistent in sign and does not ",
+    "survive the high-mappability arm. Stage 18 fits the high-mappability arm ",
+    "for the repeat-associated annotations only (H3K9me3, quiescent, LINE/L1), ",
+    "so its other cells are empty; a near-white tile is a correlation near ",
+    "zero. Overlap only: no activity or retrotransposition claim follows."))
+
+## e. every trait by GWAS category, moved from Figure 5c in the 2026-12-10
+## redesign. Categories are ordered by their median, pooling regions, so the
+## panel reads top to bottom as a gradient.
+dist17 <- traits17[in_distribution == TRUE & model == STAGE17_PRIMARY_MODEL &
+                   is.finite(estimate)]
+dist17[, region := as_region(region)]
+ord <- dist17[, .(m = median(estimate)), by = category][order(m)]
+dist17[, category := factor(category, levels = rev(ord$category))]
+scz17 <- summ17[model == STAGE17_PRIMARY_MODEL, .(region, scz_estimate)]
+scz17[, region := as_region(region)]
+pZ5 <- ggplot(dist17, aes(estimate, category)) +
+    geom_vline(xintercept = 0, colour = PAL_NULL, linewidth = 0.35) +
+    geom_vline(data = scz17, aes(xintercept = scz_estimate),
+               colour = PAL_CHARCOAL, linetype = "dashed", linewidth = 0.4) +
+    geom_point(aes(colour = region), size = 0.9, alpha = 0.8) +
+    facet_wrap(~ region, nrow = 1) +
+    scale_colour_manual(values = REGION_COLORS, guide = "none") +
+    labs(x = paste("Log-odds of proximity to trait loci", LAB_PER_SD),
+         y = NULL, caption = "Dashed line, schizophrenia") +
+    BASE_THEME + NO_TITLES + GRID_Y
+legend_note(run_dir, S4, "e", paste0(
+    "The ", uniqueN(dist17$tag), " traits of Figure 5c by GWAS category, one ",
+    "point per trait; dashed line, schizophrenia under the same lead-variant ",
+    "rule. GWAS loci were defined from European or European-dominated summary ",
+    "statistics; the methylation cohort is admixed African American. Extended ",
+    "MHC excluded for every trait."))
+
+## Three rows (PI, 2026-12-10): the two region-level panels side by side, the
+## two trait-level summaries side by side, and the category view at full
+## width, which needs it for three facets.
+## free(): the top rows would otherwise line their axes up with panel e's
+## long category labels, which squeezed a and c.
+save_figure((free((pZ1 | pZ2) + plot_layout(widths = c(1, 1))) /
+             free((pZ3 | pZ4) + plot_layout(widths = c(0.72, 1.28))) /
+             pZ5) +
+                plot_layout(heights = c(1.0, 1.15, 1.2)) +
                 fig_tags() & TAG_THEME,
-            S4, width = FIG_WIDTH_FULL, height = 9.2, fig_dir = fig_dir)
+            S4, width = FIG_WIDTH_FULL, height = 8.1, fig_dir = fig_dir)
 
 write_source_data(rbind(adj, prim, fill = TRUE), paste0(S4, "_panel_a"), unname(SCZR),
                   "results/architecture-axis-tests.tsv", SCRIPT,
@@ -821,15 +907,33 @@ write_source_data(ev, paste0(S4, "_panel_b"), unname(SCZR),
                   "results/locus-evidence.tsv", SCRIPT,
                   "counts of SCZ-risk loci carrying each evidence type; PGC3 published loci (mostly European multi-ancestry GWAS); caudate is batch-confounded",
                   data_dir)
-write_source_data(pri, paste0(S4, "_panel_c"), unname(SCZR),
-                  "results/locus-evidence.tsv", SCRIPT,
-                  "prioritized == TRUE; prespecified ranked composite rule, at most five loci per region",
-                  data_dir)
-write_source_data(psy$wil, paste0(S4, "_panel_d"), unname(SCZR),
+write_source_data(psy$wil, paste0(S4, "_panel_c"), unname(SCZR),
                   "_m/combined/scz-negative-control-summary-{cohort}.tsv", SCRIPT,
                   paste("model ==", STAGE17_PRIMARY_MODEL,
                         "; psychiatric vs all other traits, two-sided Wilcoxon rank-sum;",
                         "displaced from the main figure 2026-10-22"),
+                  data_dir)
+write_source_data(ax[, .(region, annotation, adjustment, arm, n_traits, spearman_rho,
+                         spearman_p, q, median_annotation_estimate, interpretation)],
+                  paste0(S4, "_panel_d"), unname(SCZR),
+                  "_m/combined/scz-locus-architecture-axis-link-{cohort}.tsv", SCRIPT,
+                  paste("adjustment == 'technical'; both arms shown. NO trait reaches",
+                        "q < 0.05 for LINE/L1 enrichment in any region or arm; the",
+                        "axis-link LINE/L1 correlation is inconsistent in sign and",
+                        "collapses under the high-mappability restriction. Moved from",
+                        "Figure 5 on 2026-12-10"),
+                  data_dir)
+write_source_data(dist17[, .(region, model, tag, category, role, n_leads, n_linked,
+                             n_background, estimate, se, p, q)],
+                  paste0(S4, "_panel_e"), unname(SCZR),
+                  "_m/combined/scz-negative-control-traits-{cohort}.tsv", SCRIPT,
+                  paste("in_distribution == TRUE; model ==", STAGE17_PRIMARY_MODEL,
+                        "; estimate is the log-odds of trait-locus proximity per SD of",
+                        "the score. Moved from Figure 5 on 2026-12-10"),
+                  data_dir)
+write_source_data(pri, paste0(S4, "_prioritized_loci"), unname(SCZR),
+                  "results/locus-evidence.tsv", SCRIPT,
+                  "prioritized == TRUE; ranked composite rule, at most five loci per region; not drawn (a supplementary table in the manuscript)",
                   data_dir)
 
 ## ================================ ABC target-gene enrichment (Module 07 stage 09)
@@ -949,9 +1053,41 @@ legend_note(run_dir, S5, "b", paste(
     "genes (the enrichment universe). Pooled: the three regions' links together,",
     "with the null permuted within region."))
 
-save_figure((pAbcA | pAbcB) + plot_layout(widths = c(1.3, 1)) +
+## ------------------------- c. the coupling examples with the MHC kept
+## PI, 2026-12-10: Figure 4c's first draft drew the median-FDR protein-coding
+## pairs with the extended MHC kept (HLA-C expression, ZNF419 splicing). Figure
+## 4c now excludes the MHC, and these pairs are reported here instead, each
+## beside its modality's lowest-FDR pair (four examples, PI). 08a writes both
+## sets; 00_coupling_examples.R reads, checks and draws them.
+LGV_EX <- vapply(regions, function(r)
+    require_accepted_upstream("02_local_genetic_variance", cohort, r)$run_id,
+    character(1))
+egs <- read_coupling_examples(run_dir, "supplement", LGV_EX, TSC)
+stopifnot(!any(egs$sel$exclude_mhc),
+          setequal(egs$sel$pick, c("median", "strongest")))
+pAbcC <- coupling_example_plot(egs) + NO_TITLES
+egs_n <- egs$sel[pick == "median"][match(names(COUPLING_MODALITIES), modality)]
+legend_note(run_dir, S5, "c", paste0(
+    "Four ", REGION_LABELS[[egs$region]], " coupled pairs from the top decile of ",
+    "relative local genetic influence, with the extended MHC (",
+    coupling_mhc_text(egs$sel), ") kept. For each modality: the median-FDR pair, ",
+    "which is what Figure 4c's rule picks without the MHC exclusion, and the ",
+    "lowest-FDR pair whose gene has a symbol: ",
+    coupling_example_pairs_text(egs$sel), ". Among the top-decile pairs ",
+    "significant at FDR < 0.05 with a protein-coding gene, ",
+    sprintf("%d of %d expression and %d of %d splicing pairs",
+            egs_n$n_protein_coding_mhc[1], egs_n$n_protein_coding[1],
+            egs_n$n_protein_coding_mhc[2], egs_n$n_protein_coding[2]),
+    " lie in the extended MHC, where RNA-seq quantification of HLA genes depends ",
+    "on the donor's alleles, so Figure 4c shows the pairs chosen outside it. n = ",
+    egs_n$n_donors[1], " donors. ", COUPLING_DONOR_TEXT))
+
+## The four example facets take the full width under the heatmap and violins.
+s9_top <- (pAbcA | pAbcB) + plot_layout(widths = c(1.3, 1))
+s9_top_h <- max(4.2, 1.6 + 0.16 * nrow(hm))
+save_figure((free(s9_top) / free(pAbcC)) + plot_layout(heights = c(s9_top_h, 2.3)) +
                 fig_tags() & TAG_THEME,
-            S5, width = FIG_WIDTH_FULL, height = max(4.2, 1.6 + 0.16 * nrow(hm)),
+            S5, width = FIG_WIDTH_FULL, height = s9_top_h + 2.3,
             fig_dir = fig_dir)
 
 write_source_data(hmd[, .(cell, collection, gs_name, n_genes_in_set, n_genes_universe,
@@ -968,6 +1104,14 @@ write_source_data(abc_gene[, .(cell, gene_id, gene_name, n_vmrs_linked, n_region
                   paste0(S5, "_panel_b"), unname(TSC),
                   "07: _m/combined/abc-target-gene-scores-{cohort}.tsv", SCRIPT,
                   "all ABC-linked genes per cell", data_dir)
+write_source_data(egs$ex, paste0(S5, "_panel_c"), unname(c(LGV_EX, TSC)),
+                  "this run: tables/figure4-coupling-examples.tsv (08a)", SCRIPT,
+                  "example_set == 'supplement' (extended MHC kept); per-donor covariate-residualised values, scaled to unit SD; donors indexed",
+                  data_dir)
+write_source_data(egs$sel, paste0(S5, "_panel_c_selection"), unname(c(LGV_EX, TSC)),
+                  "this run: tables/figure4-coupling-examples-selection.tsv (08a)", SCRIPT,
+                  "example_set == 'supplement'; the selection rule and Module 07's pair statistics, with the recomputed r",
+                  data_dir)
 write_source_data(abc_dec[, .(cell, collection, n_sets_tested, n_sets_q_lt_alpha,
                               n_sets_higher, n_sets_lower, min_q, n_genes_universe,
                               n_vmrs_universe, reading)],

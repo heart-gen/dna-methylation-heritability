@@ -116,24 +116,22 @@ reacceptance, which is how Figure 2 once shipped on a retired run.
 
 | Output | Content | Owning modules |
 |---|---|---|
-| `figure1_held_out_prediction` | the manuscript's Figure 1b, a single panel: held-out local SNP prediction (end-to-end OOF R²) across rank deciles, with interquartile bands. Figure 1a is the hand-drawn design schematic, which no run renders | 02, 03 |
-| `figure2_local_genetic_control` | **a** estimator concordance vs locus geometry **b** cross-region rank concordance as a 2-D density of matched loci (2026-10-22; was three summary points) **c** genic context across the rank. One file; the prediction panel it carried as b until 2026-10-22 is `figure1_held_out_prediction` | 02 |
+| `figure2_local_genetic_control` | AA only, with panel headings (Genome Research redesign, 2026-12-10): **a** three DLPFC example VMRs (deciles 2, 8, 10; the VMR nearest its decile's median held-out R²), observed vs out-of-fold predicted methylation per donor from Module 03's `results/oof/` files **b** VMR CpGs and VMRs outside the 450K and EPIC arrays **c** mean cis-GREML estimate by decile with the ordering Spearman (02c, FUSION primary) **d** held-out prediction (end-to-end OOF R²) by decile, which was `figure1_held_out_prediction` from 2026-10-22 **e** cross-region rank density **f** donor-group concordance against its reliability ceiling (the Module 08 numbers Fig. S10 also shows) | 01, 02, 02c, 03, 08 |
 | `figureS_vmr_catalog[_all_individuals]` | the manuscript's Figure S3 source (was `figure1_vmr_catalog[_epic]` until 2026-10-22): **a** cohort **b** VMRs per Mb of chromosome (GENCODE v47 lengths; `config/paths.yml` `chrom_sizes`, mirrored under `inputs/reference_genome/` for local builds) **c** VMR width and CpGs per VMR **d** off-array coverage, 450K and EPIC side by side **e** genomic compartment **f** distance to nearest gene | 01 (+ the 01 QC refresh) |
-| `figureS_local_genetic_control_all_individuals` | the all-donor arm of Figure 2 (a, b, c as above; no prediction panel, Module 03 did not run in this arm) | 02 |
-| `figure3_repeat_repressive_architecture` | **a** the BH family (quiescent, H3K9me3, LINE/L1) **b** complementary contrasts incl. the BrainScope ATAC union, and the H3K27me3 specificity control **c** the locked analysis sets incl. MuSiC (all regions) and scMD (where fitted) **d** the continuous gradient | 04 |
-| `figure4_meqtl_burden_coupling` | **a** meQTL-positive CpG fraction across the rank, with the burden slope and distal-null λ printed on the panel (2026-10-22; was a separate forest) **b** coupled-VMR denominators **c** coupling tests in Module 07's FDR family | 05, 07 |
-| `figure6_gwas_nongenetic_axis` | the low end of the axis: **a** age gradient per region (shared with `figureS_aging_axis` a) **b** exposure gradients, every eligible family (shared with `figureS_environmental_axis`) **c** every trait's axis estimate by GWAS category **d** schizophrenia against its own null distribution **e** what a trait's depletion tracks (axis-link Spearman, both mappability arms). Was `figure5_gwas_architecture_axis` until 2026-10-22 | 09b, 10, 09 |
+| `figure3_repeat_repressive_architecture` | with panel headings (2026-12-10): **a** chromatin associations as one diverging forest (quiescent and repeat-associated, the BH family; active chromatin with a figure-level BH; controls and descriptive rows) **b** quiescent and active chromatin overlap by decile **c** H3K9me3 and LINE/L1 by decile **d** CoRSIV overlap by decile **e** effect retained after excluding CoRSIVs. The sensitivity matrix it carried as c is Fig. S7a | 04 |
+| `figureS_chromatin_sensitivity` | the manuscript's Fig. S7, drawn by the Figure 3 builder (2026-12-10): **a** the primary family under every sensitivity analysis, with the two CoRSIV rows (Figure 3c until the redesign) **b** the CoRSIV exclusion forest: six outcomes, three VMR sets, jackknife intervals, unchanged from panel b of stage 13's `figureS_corsiv_exclusion` (`fig-AA-corsiv-20261202-b`). Drawing S7 whole retires the manuscript's pdfLaTeX crop. That figure's panel a is now Figure 3d, and its panel c is still Fig. S8 | 04 |
+| `figure4_meqtl_burden_coupling` | AA only, with panel headings (2026-12-10): **a** cis-meQTL burden by decile, with the burden slope printed (donor-robust interval where one exists, caudate HC3 †); λ is in the legend note and source data, not on the panel **b** transcriptional coupling: percentage of tested VMRs with significant coupling by decile, expression (nearest gene) and splicing, with n coupled / N; totals asserted equal to Module 07's test denominators (replaces the count bars) **c** two DLPFC top-decile coupled pairs as donor scatters (the median-FDR significant pair with a protein-coding gene, outside the extended MHC), from `08a_figure4_coupling_examples.R` **d** associations with transcriptional coupling: Module 07's FDR-family tests on one shared x scale, each predictor labelled with its unit | 05, 07 (+ 02 for b's deciles; RNA assays for c) |
+| `figure5_gwas_nongenetic_axis` | with panel headings (2026-12-10): **a** age gradient per region (shared with `figureS_aging_axis` a) **b** nicotine only, all donors and schizophrenia cases (the only families passing FDR; the build stops if that changes) **c** the 63 traits' estimates per region with median, IQR and schizophrenia's percentile **d** a trait's estimate against its loci's accessible-chromatin enrichment, with the axis-link Spearman and a descriptive least-squares line. Category view and the both-arm rho matrix moved to Fig. S14. Was `figure5_gwas_architecture_axis` until 2026-10-22 and `figure6_gwas_nongenetic_axis` until 2026-12-10 | 09b, 10, 09 |
 | `figure_region_donor_generalization` + `_sensitivity` | Module 08 tiers; tier 2 claims only `difference_claimed_primary_claim_family`; the supplement shows every Module 04 analysis set, with the cell arm split into MuSiC (all regions) and scMD (caudate only) | 08 |
 | `figureS_catalog_turnover[...]` | legacy-catalog turnover, **audit only** | 01 |
-| `figureS_local_control_denominators[...]` | denominators and exclusion reasons | 02 |
-| `figureS_local_control_audit_unbounded[...]` | unbounded joint estimate, **audit only** | 02 |
+| `figureS_score_qc` | the manuscript's Fig. S5, drawn by the Figure 2 builder because it needs both arms (2026-12-10; replaces the pdfLaTeX composite `figS6_score_qc` and the figures `figureS_local_control_denominators[...]`, `figureS_local_control_audit_unbounded[...]` and `figureS_local_genetic_control_all_individuals`): **a** denominators **b** unbounded joint estimate, **audit only** **c** estimator and locus-geometry forest, both arms (Figure 2a until 2026-12-10) **d** genic context by decile, both arms (Figure 2e until then) **e** all-donor cross-region density | 01, 02 |
 | `figureS_greml_benchmark` | GCTA-GREML recovery of absolute local h2 on **simulated** phenotypes: **a** mean estimate and **b** CI coverage on real AA cis-window genotypes, **c** the v1 AR(1) design (out of regime) | 02b |
 | `figureS_cis_greml_sensitivity` | conventional cis-GREML on the **observed** phenotypes against the Module 02 score: **a** mean estimate by score decile, **b** ordering Spearman (score primary; HE and BSLMM descriptive), **c** convergence by decile. Estimator agreement on shared data, not replication; no per-VMR h2 | 02c |
 | `figureS_partitioned_heritability` | S-LDSC τ z of the score conditional on VMR membership (two-annotation model). **A null** | 06 |
 | `figureS_aging_axis` | **a** primary age gradient, signed-test-only where the magnitude gate withholds a proportion **b** gating sensitivities, verdict derived from the run | 09b |
 | `figureS_environmental_axis` | stage B gradients; magnitude gate and the undetermined DLPFC FDR call rendered on the panel | 10 |
-| `figureS_schizophrenia_application` | **a** the axis depletion **b** locus evidence tiers **c** prioritized loci **d** psychiatric vs other traits (displaced from the main figure 2026-10-22) | 09 |
-| `figureS_abc_target_enrichment` | PI amendment 2026-10-22 (Module 07 stage 09): **a** MSigDB sets separated along the gradient by their ABC target genes (VMR-permutation test, tile = set mean z minus universe, stars = q) **b** gene-score distributions per cell. Exploratory, supplement-only; reads `07/_m/combined/abc-target-*` | 07 |
+| `figureS_schizophrenia_application` | three rows (2026-12-10): **a** the axis depletion **b** locus evidence tiers **c** psychiatric vs other traits **d** annotation × mappability-arm rho matrix **e** trait estimates by GWAS category. The prioritized-loci grid ships as source data only (`_prioritized_loci`) | 09 |
+| `figureS_abc_target_enrichment` | PI amendment 2026-10-22 (Module 07 stage 09): **a** MSigDB sets separated along the gradient by their ABC target genes (VMR-permutation test, tile = set mean z minus universe, stars = q) **b** gene-score distributions per cell. Exploratory, supplement-only; reads `07/_m/combined/abc-target-*` **c** (2026-12-10) four coupling examples with the extended MHC kept, from 08a's `supplement` set: per modality the median-FDR pair (HLA-C expression, ZNF419 splicing; what Figure 4c's rule picks without the exclusion) and the lowest-FDR pair whose gene has a symbol (SPATC1L, ZFYVE19) | 07 |
 | `table1_cohort` (`.tsv`, `.tex`) | donor demographics, both arms x three regions | 01 |
 | `figureS_ancestry_pcs`, `figureS_sample_integrity` | genotype PCs over 1000 Genomes; cross-region swap screen | 01 |
 | `manuscript-number-registry.tsv` | every citable number -> panel, run, table, column, filter. **This is Supplementary Data 14** | all of the above |
@@ -289,6 +287,50 @@ no accepted Module 03 run in any region, panel b is drawn as an explicit "not
 run" panel, keeping the letters aligned with the AA figure, and ships no source
 data. A partial set still stops at `require_accepted_upstream()`. Accepted as is
 by the PI on 2026-10-06; running Module 03 on the pooled arm was not requested.
+
+## Figure 4c's example pairs are recomputed and gated (2026-12-10)
+
+Module 07 stores pair statistics (r, p, FDR) but not the per-donor residuals
+behind them, so `_h/08a_figure4_coupling_examples.R` recomputes the pairs that
+Figure 4c and Fig. S9c draw and writes them to the run's `tables/`. It reads
+Module 07's helpers and config from the accepted run's own `code/` snapshot
+and repeats stage 02's donor set and covariate residualisation. It then **stops
+unless each pair's recomputed r, donor count and residual df equal Module 07's
+stored row** (r to 1e-8). Both builders stop if the tables are missing, so
+neither figure can render with an example that did not reproduce. On
+2026-12-10 all six pairs reproduced to ten decimals (n = 118, df = 103).
+`_h/00_coupling_examples.R` holds the reading, checks, scatter and legend text
+the two builders share.
+
+- The rule is fixed in code. In DLPFC (caudate is confounded with batch),
+  among top-decile pairs significant at the pair-level FDR, it takes the pair
+  with the median FDR, ties broken by IDs.
+  - Candidates are limited to protein-coding genes: GENCODE biotype from the
+    annotation beside the region's gene assay, and for a splicing event, the
+    gene it belongs to. The unfiltered rule had picked two unnamed lncRNAs.
+- There are two example sets (PI, 2026-12-10). `main`, drawn as Figure 4c,
+  first excludes the extended MHC, using the project's bounds in
+  `config/gwas_negative_controls.yml` (`locus_rule.exclude_regions_hg38`,
+  chr6:25–34 Mb). It picks FIGNL1 expression and an RSRC2 skipped exon.
+  `supplement`, drawn as Fig. S9c, keeps the MHC and has two picks per
+  modality (PI: four examples): the median-FDR pair (HLA-C expression, a
+  ZNF419 alternative 3' site) and the lowest-FDR pair whose gene has a symbol
+  (SPATC1L expression, a ZFYVE19 skipped exon). The symbol test applies to
+  that pick only. The lowest-FDR splicing candidate is an unnamed gene, and
+  applied to every set the test would also move Figure 4c's splicing pick.
+  - The MHC is excluded from the main figure for two reasons. RNA-seq
+    quantification of HLA genes depends on the donor's alleles. And 38 of the
+    91 protein-coding candidate expression pairs lie in the MHC, so without
+    the exclusion it supplies the main example. The classical MHC
+    (28.5–33.5 Mb) gives the same picks.
+- The step loads each RNA assay once; the DLPFC PSI object (555 MB compressed)
+  sets the peak at about 4.7 GB, and the job takes about 3 minutes. It runs
+  inside the figure job, before `08_figure4_meqtl_coupling.R` and
+  `11_supplementary_figures.R`. Don't run it on a login node, and don't edit it
+  while a job is running it: R reads a script as it executes.
+- Donors are indexed, never named, in what it writes. Both legends state that a
+  coupled pair is a correlation in donors, not evidence that methylation
+  regulates the gene (Module 07's forbidden claim).
 
 ## Figure 3 with the CoRSIV rows (2026-12-02)
 

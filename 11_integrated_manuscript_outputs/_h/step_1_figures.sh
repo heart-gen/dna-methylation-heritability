@@ -50,10 +50,12 @@ log_message "**** Building manuscript figures into ${RUN_ID} ****"
 for COHORT in AA all_individuals; do
     log_message "Catalog figure (both arrays) + catalog-turnover supplement -- ${COHORT}"
     run_r "$HERE/01_figure1_catalog.R" --cohort "$COHORT" --run-id "$RUN_ID"
-
-    log_message "Figure 2, Figure 1b prediction panel, audit and denominator supplements -- ${COHORT}"
-    run_r "$HERE/02_figure2_local_control.R" --cohort "$COHORT" --run-id "$RUN_ID"
 done
+
+# Figure 2 is an AA figure (Modules 03 and 08 ran in that arm only), and the
+# builder reads the all-donor arm itself for Fig. S5, so it runs once.
+log_message "Figure 2 and Fig. S5 (score QC, both arms) -- AA"
+run_r "$HERE/02_figure2_local_control.R" --cohort AA --run-id "$RUN_ID"
 
 # --------------------------------------------------------------- AA only
 # Modules 04-10 have accepted runs for the AA arm only, so Figures 3-5 and the
@@ -64,10 +66,15 @@ log_message "Figure 3: repeat and repressive chromatin (Module 04) -- AA"
 run_r "$HERE/07_figure3_repeat_repressive.R" --cohort AA --run-id "$RUN_ID"
 
 log_message "Figure 4: meQTL burden and coupling (Modules 05, 07) -- AA"
+# 08a recomputes the coupling examples (Figure 4c, Fig. S9c) from the RNA
+# assays and stops unless each reproduces Module 07's stored correlation; 08 and
+# 11_supplementary_figures.R read its tables/. It loads the DLPFC PSI object,
+# the largest read in this job (about 4.7 GB of the 32G --mem).
+run_r "$HERE/08a_figure4_coupling_examples.R" --cohort AA --run-id "$RUN_ID"
 run_r "$HERE/08_figure4_meqtl_coupling.R" --cohort AA --run-id "$RUN_ID"
 
-log_message "Figure 6: age, exposure and GWAS gradients (Modules 09b, 10, 09 stages 17/18) -- AA"
-run_r "$HERE/09_figure6_gwas_nongenetic_axis.R" --cohort AA --run-id "$RUN_ID"
+log_message "Figure 5: age, exposure and GWAS gradients (Modules 09b, 10, 09 stages 17/18) -- AA"
+run_r "$HERE/09_figure5_gwas_nongenetic_axis.R" --cohort AA --run-id "$RUN_ID"
 
 # Module 08 is AA-only and spans all three regions; the builder resolves the
 # accepted crossregion run itself.
