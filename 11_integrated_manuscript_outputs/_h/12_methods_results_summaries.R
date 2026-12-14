@@ -300,7 +300,7 @@ add("## 6. GWAS loci and the local genetic-control axis")
 add("")
 add("Module 09 decision: `", decision_of("09_schizophrenia_gwas_loci"), "`.")
 ## Since the 2026-12-10 redesign schizophrenia's place in the distribution is
-## drawn in Figure 5c, from the summary table; the psychiatric contrast and
+## drawn in Figure 5d, from the summary table; the psychiatric contrast and
 ## the annotation matrix are figureS_schizophrenia_application b and c.
 f5b <- src("figure5_gwas_nongenetic_axis", "trait_distribution_summary")
 f5b <- f5b[model == "A_technical"]
@@ -310,7 +310,7 @@ add("- VMRs near trait-associated GWAS loci sit lower on the axis, and ",
     "schizophrenia is a typical example: its percentile among ",
     unique(f5b$n_traits_in_distribution), " traits is ",
     per_region(f5b, function(r) pct(r$scz_percentile_in_distribution, 0)),
-    " ", key("figure5_gwas_nongenetic_axis", "c"),
+    " ", key("figure5_gwas_nongenetic_axis", "d"),
     "; psychiatric vs other traits, Wilcoxon p ",
     per_region(f5c, function(r) pv(r$psychiatric_vs_other_wilcoxon_p)),
     " ", key("figureS_schizophrenia_application", "b"), ".")

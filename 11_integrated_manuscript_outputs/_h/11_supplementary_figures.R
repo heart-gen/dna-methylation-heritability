@@ -821,11 +821,11 @@ arch18   <- stage17(sprintf("scz-locus-architecture-%s.tsv", cohort))
 psy <- panel_psychiatric_vs_other(traits17, summ17, STAGE17_PRIMARY_MODEL)
 pZ3 <- psy$plot
 legend_note(run_dir, S4, "b", paste(
-    psy$note, "Schizophrenia's place in the full trait distribution is Figure 5c."))
+    psy$note, "Schizophrenia's place in the full trait distribution is Figure 5d."))
 
 ## c. what a trait's estimate tracks, every annotation, both mappability arms.
-## Moved from Figure 5e in the 2026-12-10 redesign; Figure 5d keeps accessible
-## chromatin in the all-VMR arm as a scatter.
+## Moved from Figure 5e in the 2026-12-10 redesign; Figure 5e (5d until
+## 2026-12-14) keeps accessible chromatin in the all-VMR arm as a scatter.
 ##
 ## NO trait may reach q < 0.05 for LINE/L1 ENRICHMENT, in any region or arm.
 ## This is the per-trait annotation test, NOT the axis-link Spearman -- that
@@ -871,7 +871,7 @@ pZ4 <- ggplot(ax, aes(region, alab, fill = spearman_rho)) +
           legend.text = element_text(size = 7), legend.margin = margin(-2, 0, 0, 0),
           axis.text.x = element_text(size = 6.8))
 legend_note(run_dir, S4, "c", paste0(
-    "Spearman correlation across traits between a trait's estimate (Figure 5c) ",
+    "Spearman correlation across traits between a trait's estimate (Figure 5d) ",
     "and the enrichment of its loci for each annotation, in all VMRs and under ",
     "the high-mappability restriction; stars give BH q. No trait reaches ",
     "q < 0.05 for LINE/L1 enrichment in any region or arm (0 of ", nrow(l1),
@@ -902,7 +902,7 @@ pZ5 <- ggplot(dist17, aes(estimate, category)) +
          y = NULL, caption = "Dashed line, schizophrenia") +
     BASE_THEME + NO_TITLES + GRID_Y
 legend_note(run_dir, S4, "e", paste0(
-    "The ", uniqueN(dist17$tag), " traits of Figure 5c by GWAS category, one ",
+    "The ", uniqueN(dist17$tag), " traits of Figure 5d by GWAS category, one ",
     "point per trait; dashed line, schizophrenia under the same lead-variant ",
     "rule. GWAS loci were defined from European or European-dominated summary ",
     "statistics; the methylation cohort is admixed African American. Extended ",

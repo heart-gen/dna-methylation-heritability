@@ -311,7 +311,7 @@ panel_environmental_by_region <- function(eax, rel, LIM) {
 ## indistinguishable from the rest. A null with one number per region, it was
 ## the main figure's panel c until the age and exposure gradients took its
 ## place; the headline it supports (schizophrenia is a typical trait) still
-## stands in Figure 5c, and the contrast itself is figureS_schizophrenia_application b.
+## stands in Figure 5d, and the contrast itself is figureS_schizophrenia_application b.
 panel_psychiatric_vs_other <- function(traits, summ, model_id) {
     psy <- traits[in_distribution == TRUE & model == model_id & is.finite(estimate)]
     ## Short labels: "Psychiatric-neurologic" and "All other traits" overlapped at

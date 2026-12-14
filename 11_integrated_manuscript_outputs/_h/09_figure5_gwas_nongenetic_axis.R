@@ -21,28 +21,34 @@
 ## are not restated here, because a header that quoted them mixed the two
 ## models' ranges (16th vs 17th percentile) and drifted from AGENTS.md 7.8.
 ##
-## So the GWAS panels show the DISTRIBUTION, not schizophrenia. AGENTS.md 7.8
-## rule 1 and 11 both require the depletion be written as a property of
-## trait-associated loci with schizophrenia as a typical example, and a figure
-## that gave SCZ its own panels would contradict the text it illustrates. The
+## AGENTS.md 7.8 rule 1 and 11 both require the depletion be written as a
+## property of trait-associated loci with schizophrenia as a typical example.
+## Until 2026-12-14 that kept schizophrenia out of a panel of its own. The
+## Results now lead the GWAS section with Module 09's published-locus result,
+## so the PI gave it panel c (2026-12-14), and panel d, beside it, is the
+## trait distribution that shows the depletion is trait-general: rule 1 still
+## binds every legend, and c never reads as schizophrenia-specific. The
 ## schizophrenia locus evidence -- prioritized loci, meQTL support, coupling,
 ## colocalization -- is figureS_schizophrenia_application.
 ##
 ## Module 09's decision 2 is scz_application_retention = RETAIN_MAIN_TEXT, and
-## that is honoured: schizophrenia appears in panels c and d as a marked
-## example among the other traits, never as a privileged encoding.
-## Its estimate there is stage 17's uniform-rule one (PGC3 under the same
-## lead-variant rule as every other trait), not Module 09's published-locus
-## headline, so it is compared inside one distribution.
+## that is honoured: panel c is Module 09's primary estimate (PGC3's published
+## loci), and in d and e schizophrenia is a marked example among the other
+## traits. Its estimate there is stage 17's uniform-rule one (PGC3 under the
+## same lead-variant rule as every other trait), not the published-locus one,
+## so it is compared inside one distribution.
 ##
 ## Panels, in rendered order (Genome Research redesign, 2026-12-10)
 ##   a  the age gradient per region (shared with figureS_aging_axis a, whose
 ##      panel b keeps the gating sensitivities)
 ##   b  the nicotine gradients, the only exposure families that pass FDR (every
 ##      eligible family is figureS_environmental_axis)
-##   c  every trait's estimate on one axis per region, with the interquartile
-##      range, the median and schizophrenia marked in place
-##   d  what a trait's estimate tracks: accessible-chromatin enrichment of its
+##   c  proximity to PGC3's published schizophrenia loci per region, Module
+##      09's primary (2026-12-14; figureS_schizophrenia_application a)
+##   d  every trait's estimate on one axis per region, with the interquartile
+##      range, the median and schizophrenia marked in place, rows aligned
+##      with c
+##   e  what a trait's estimate tracks: accessible-chromatin enrichment of its
 ##      loci, one point per trait
 ## The category view and the annotation-by-arm correlation matrix moved to
 ## figureS_schizophrenia_application e and c.
@@ -241,7 +247,7 @@ legend_note(run_dir, FIG5, "b", paste0(
     "cases). Every eligible family is in figureS_environmental_axis. Signed ",
     "gradients only: no percentage may be attached to any estimate."))
 
-## ------------------------------- c. every trait, schizophrenia marked in place
+## ------------------------------- d. every trait, schizophrenia marked in place
 ##
 ## 2026-12-10 redesign: the category view and schizophrenia's place in the
 ## distribution were two panels; they are now one. The 63 traits are drawn on
@@ -271,7 +277,7 @@ ref_chk[, pct := vapply(seq_len(.N), function(i)
 if (ref_chk[, any(abs(m - distribution_median) > 1e-9 | n != n_traits_in_distribution |
                   abs(pct - scz_percentile_in_distribution) > 1e-9)]) {
     stop("Stage 17's median, n or schizophrenia percentile no longer matches ",
-         "the traits panel c draws.")
+         "the traits panel d draws.")
 }
 ## "SCZ: 25th percentile" (PI, 2026-12-10): "25% of traits lower" read as
 ## ambiguous. The percentile is the share of traits with a lower estimate.
@@ -282,6 +288,58 @@ ordinal <- function(k) {
 }
 scz[, pct_lab := paste0("SCZ: ", ordinal(round(100 * scz_percentile_in_distribution)),
                         " percentile")]
+
+## ------------------------------------- c. PGC3's published schizophrenia loci
+##
+## The result the Results lead the GWAS section with (PI, 2026-12-14):
+## proximity to PGC3's published genome-wide significant loci, Module 09's
+## primary (figureS_schizophrenia_application a). Same scale as d --
+## covariate-adjusted logistic log-odds per SD, the same four technical
+## covariates -- but a different locus definition (PGC3's published loci, not
+## stage 17's lead variants), so it is drawn as its own panel and takes no part
+## in d's distribution or percentile. Its rows line up with d's, which carries
+## no region labels of its own.
+pub <- rbindlist(lapply(regions, function(r) {
+    d <- fread(file.path(V2_ROOT, "09_schizophrenia_gwas_loci", "_m", "runs",
+                         SCZ[[r]], "results", "architecture-axis-tests.tsv"))
+    d[predictor == "local_snp_contribution_score_z" & model == "logistic_adjusted"][
+        , region := r][]
+}), fill = TRUE)
+if (nrow(pub) != length(regions) || !all(pub$direction == "lower_in_scz_linked")) {
+    stop("Module 09's published-locus contrast is no longer one depletion per ",
+         "region; panel c is written as one.")
+}
+pub[, `:=`(region = as_region(region), lo = estimate - 1.96 * std_error,
+           hi = estimate + 1.96 * std_error)]
+## Every published locus is tested in every region, linked to a VMR or not.
+PUB_N <- unique(vapply(regions, function(r) uniqueN(fread(file.path(
+    V2_ROOT, "09_schizophrenia_gwas_loci", "_m", "runs", SCZ[[r]], "results",
+    "locus-evidence.tsv"))$locus_id), integer(1)))
+stopifnot(length(PUB_N) == 1L)
+LIM_PUB <- range(c(0, pub$lo, pub$hi))
+LIM_PUB <- LIM_PUB + c(-0.08, 0.08) * diff(LIM_PUB)
+pSCZ <- ggplot(pub, aes(estimate, region, colour = region)) +
+    geom_vline(xintercept = 0, colour = PAL_NULL, linewidth = 0.35) +
+    errorbar_h(aes(xmin = lo, xmax = hi), linewidth = 0.45) +
+    geom_point(size = 2.1) +
+    scale_colour_manual(values = REGION_COLORS, guide = "none") +
+    ## Same limits and expansion as d, so the rows line up.
+    scale_y_discrete(limits = rev, expand = expansion(add = c(0.5, 0.85))) +
+    scale_x_continuous(limits = LIM_PUB, breaks = scales::breaks_pretty(4)) +
+    labs(x = paste0("Log-odds of schizophrenia-locus proximity\n", LAB_PER_SD),
+         y = NULL) +
+    BASE_THEME + GRID_Y + panel_heading("Schizophrenia GWAS locus proximity")
+legend_note(run_dir, FIG5, "c", paste0(
+    "Covariate-adjusted log-odds that a VMR lies within 500 kb of one of ",
+    "PGC3's ", PUB_N, " published genome-wide significant schizophrenia loci, ",
+    "per SD of relative local genetic influence, with 95% intervals; adjusted ",
+    "for VMR length, CpG count, GC content and mappability (Module 09's primary ",
+    "estimate, figureS_schizophrenia_application a). The depletion is a ",
+    "property of trait-associated loci, not of schizophrenia: d places ",
+    "schizophrenia among the other traits under one lead-variant rule, a ",
+    "different locus definition. The loci come from a mostly European ",
+    "multi-ancestry GWAS; the methylation cohort is admixed African American."))
+
 
 
 ## The strongest-association labels of revision 3 were dropped at the PI's
@@ -313,13 +371,15 @@ pC <- ggplot(dist, aes(estimate, region)) +
                        guide = "none") +
     scale_y_discrete(limits = rev, expand = expansion(add = c(0.5, 0.85))) +
     ## The PI's shortened wording (2026-12-10), with the shared vocabulary.
-    labs(x = paste("Log-odds of GWAS locus proximity", LAB_PER_SD),
+    labs(x = paste0("Log-odds of GWAS locus proximity\n", LAB_PER_SD),
          y = NULL,
          ## The bar and tick are in the legend (see the note above a).
          caption = paste0("\u25cf trait with q < 0.05   \u25cb q \u2265 0.05   ",
                           "\u25c6 schizophrenia")) +
-    BASE_THEME + GRID_Y + panel_heading("GWAS locus proximity")
-legend_note(run_dir, FIG5, "c", paste0(
+    BASE_THEME + GRID_Y + panel_heading("Multi-trait GWAS locus proximity") +
+    ## The region labels are c's, beside it on the same rows.
+    theme(axis.text.y = element_blank(), axis.ticks.y = element_blank())
+legend_note(run_dir, FIG5, "d", paste0(
     "Covariate-adjusted log-odds that a VMR lies within 500 kb of a trait's ",
     "lead variant, per SD of relative local genetic influence, for each of ",
     unique(scz$n_traits_in_distribution), " GWAS traits with 10 or more lead ",
@@ -332,11 +392,11 @@ legend_note(run_dir, FIG5, "c", paste0(
     "statistics; the methylation cohort is admixed African American. Extended ",
     "MHC excluded for every trait."))
 
-## ---------------------- d. what a trait's estimate tracks: accessible chromatin
+## ---------------------- e. what a trait's estimate tracks: accessible chromatin
 ##
 ## One trait per point: the enrichment of its loci for accessible chromatin
 ## (stage 18, log odds ratio of a VMR near a trait lead carrying the
-## annotation) against its panel-c estimate. The Spearman rho printed is
+## annotation) against its panel-d estimate. The Spearman rho printed is
 ## stage 18's axis-link value, and the build stops unless the points
 ## reproduce it. Every annotation, in both mappability arms, is
 ## figureS_schizophrenia_application c.
@@ -348,12 +408,12 @@ sc <- sc_all[in_distribution %in% c(TRUE, "TRUE") & is.finite(estimate) &
 sc_scz <- sc_all[tag == "PGC3_SCZ"]
 stopifnot(nrow(sc_scz) == length(regions))
 
-## The y value must be the very estimate panel c draws.
+## The y value must be the very estimate panel d draws.
 y_chk <- merge(sc[, .(tag, region = as_region(region), axis_estimate)],
                dist[, .(tag, region, estimate)], by = c("tag", "region"))
 if (nrow(y_chk) != nrow(sc) || y_chk[, max(abs(axis_estimate - estimate))] > 1e-12) {
     stop("Stage 18's axis_estimate no longer equals the stage 17 estimate of ",
-         "panel c for every trait.")
+         "panel d for every trait.")
 }
 rho_sc <- axlink[annotation == SC_ANNOT & adjustment == "technical" &
                  arm == "all_vmrs", .(region, spearman_rho, q, n_traits)]
@@ -397,13 +457,13 @@ pD <- ggplot(sc, aes(estimate, axis_estimate, colour = region)) +
     scale_colour_manual(values = REGION_COLORS, guide = "none") +
     scale_fill_manual(values = REGION_COLORS, guide = "none") +
     labs(x = "Accessible-chromatin enrichment at trait loci (log-odds)",
-         y = "Log-odds of proximity\nper SD (as in c)") +
-    BASE_THEME + GRID_Y + panel_heading("Chromatin context of GWAS loci")
-legend_note(run_dir, FIG5, "d", paste0(
+         y = "Log-odds of proximity\nper SD (as in d)") +
+    BASE_THEME + GRID_Y + panel_heading("Chromatin context of GWAS-linked VMRs")
+legend_note(run_dir, FIG5, "e", paste0(
     "One point per trait (n = ", paste(rho_sc$n_traits, collapse = "/"),
     " with a stage-18 fit, caudate/DLPFC/hippocampus): the enrichment of its ",
     "loci for accessible chromatin (log odds ratio, technical covariates) ",
-    "against its estimate in c. Spearman rho and its BH q across traits; ",
+    "against its estimate in d. Spearman rho and its BH q across traits; ",
     "diamond, schizophrenia under the same rule, not part of rho; thin line, ",
     "least-squares fit to the traits, descriptive only. Every ",
     "annotation, in all VMRs and under the high-mappability restriction, is in ",
@@ -413,9 +473,13 @@ legend_note(run_dir, FIG5, "d", paste0(
 
 ## ------------------------------------------------------------------ assemble
 STEM <- FIG5
+## c and d share a row, c first because the Results cite it first; d carries
+## no region labels of its own (pC and pD are named for their letters before
+## 2026-12-14, when c was added).
 figure <- (
     ((pAge | pEnv) + plot_layout(widths = c(0.85, 1.15))) /
-    pC / pD
+    ((pSCZ | pC) + plot_layout(widths = c(0.38, 0.62))) /
+    pD
 ) + plot_layout(heights = c(0.85, 1.0, 0.95)) +
     fig_tags() & TAG_THEME_HEADED
 
@@ -448,9 +512,14 @@ write_source_data(nic[, !c("fam", "offscale", "off_lab")], paste0(STEM, "_panel_
                         "families are figureS_environmental_axis; exploratory, signed",
                         "gradients only"),
                   data_dir)
+sd(pub, "panel_c", "results/architecture-axis-tests.tsv",
+   paste("predictor == 'local_snp_contribution_score_z'; model ==",
+         "'logistic_adjusted'; lo/hi = estimate +/- 1.96 std_error. PGC3's",
+         "published genome-wide significant loci, Module 09's primary; not part",
+         "of panel d's distribution.", ANC))
 sd(dist[, .(region, model, tag, category, role, n_leads, n_linked, n_background,
             estimate, se, p, q, rank_in_region)],
-   "panel_c", "_m/combined/scz-negative-control-traits-{cohort}.tsv",
+   "panel_d", "_m/combined/scz-negative-control-traits-{cohort}.tsv",
    paste("in_distribution == TRUE; model ==", PRIMARY_MODEL, "; estimate is the",
          "log-odds of trait-locus proximity per SD of the score. The schizophrenia",
          "diamond, median, IQR and percentile are trait_distribution_summary",
@@ -458,11 +527,11 @@ sd(dist[, .(region, model, tag, category, role, n_leads, n_linked, n_background,
 sd(merge(sc[, .(region, tag, category, annotation, adjustment, arm,
                 accessible_estimate = estimate, axis_estimate)],
          rho_sc[, .(region, spearman_rho, q, n_traits)], by = "region"),
-   "panel_d", "_m/combined/scz-locus-architecture-{cohort}.tsv + scz-locus-architecture-axis-link-{cohort}.tsv",
+   "panel_e", "_m/combined/scz-locus-architecture-{cohort}.tsv + scz-locus-architecture-axis-link-{cohort}.tsv",
    paste("annotation == 'accessible_any'; adjustment == 'technical'; arm ==",
          "'all_vmrs'; in_distribution == TRUE; skipped == FALSE. accessible_estimate",
          "is the log odds ratio of a trait-linked VMR carrying the annotation;",
-         "axis_estimate equals panel_c estimate. spearman_rho and q are the",
+         "axis_estimate equals panel_d estimate. spearman_rho and q are the",
          "axis-link row and are reproduced from these points. Schizophrenia",
          "(tag PGC3_SCZ, in_distribution FALSE) is drawn as a diamond and is",
          "not part of rho."))
