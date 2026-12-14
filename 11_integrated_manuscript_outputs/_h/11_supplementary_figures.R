@@ -12,7 +12,10 @@
 ##   figureS_aging_axis                 Module 09b; panel a shared with Figure 5a
 ##   figureS_environmental_axis         Module 10; shared with Figure 5d
 ##   figureS_schizophrenia_application  Module 09; c-e are the trait-level panels
-##                                      (d and e moved from Figure 5, 2026-12-10)
+##                                      (d and e moved from Figure 5, 2026-12-10);
+##                                      f the GWAS ancestry sensitivity (2026-12-14)
+##   figureS_scz_donor_concordance      Module 09's WA check of the prioritized
+##                                      loci, concordance only (2026-12-14)
 ##
 ## Each is written independently, so one blocked upstream does not stop the
 ## others.
@@ -895,17 +898,88 @@ legend_note(run_dir, S4, "e", paste0(
     "statistics; the methylation cohort is admixed African American. Extended ",
     "MHC excluded for every trait."))
 
-## Three rows (PI, 2026-12-10): the two region-level panels side by side, the
-## two trait-level summaries side by side, and the category view at full
-## width, which needs it for three facets.
+## f. the GWAS side's ancestry (stage 17's ancestry sensitivity), added
+## 2026-12-14 so the Results' multi-ancestry sentence has a panel. The GWAS
+## collection is European-dominated and the cohort admixed African American;
+## no African-ancestry psychiatric GWAS yields a genome-wide significant locus,
+## so the multi-ancestry PGC3 and bipolar 2024 releases, under the same
+## lead-variant rule as the 63 traits, are the available PARTIAL check. Never
+## an ancestry-matched test. Bipolar disorder has no European release in the
+## analysis (config/gwas_negative_controls.yml: compare_to ~), so it is placed
+## against the trait median only.
+anc17 <- stage17(sprintf("scz-negative-control-ancestry-%s.tsv", cohort))
+anc <- anc17[model == STAGE17_PRIMARY_MODEL]
+stopifnot(nrow(anc) > 0, all(anc$matched_ancestry_test %in% c(FALSE, "FALSE")))
+cmp_tags <- setdiff(unique(anc$compared_with), c(NA, ""))
+eur <- traits17[model == STAGE17_PRIMARY_MODEL & tag %in% cmp_tags,
+                .(region, tag, estimate, se, n_leads)]
+## The European rows drawn must be the ones stage 17 compared against.
+cmp_chk <- merge(anc[!is.na(comparator_estimate), .(region, tag = compared_with,
+                                                     comparator_estimate)],
+                 eur, by = c("region", "tag"))
+if (nrow(cmp_chk) != anc[!is.na(comparator_estimate), .N] ||
+    any(abs(cmp_chk$comparator_estimate - cmp_chk$estimate) > 1e-12)) {
+    stop("Stage 17's European comparator no longer matches its trait row.")
+}
+af <- rbind(eur, anc[, .(region, tag, estimate, se, n_leads)])
+ANC_LABELS <- c(PGC3_SCZ = "Schizophrenia, PGC3\nEuropean",
+                PGC3_SCZ_multiancestry = "Schizophrenia, PGC3\nmulti-ancestry",
+                BIP2024_multiancestry = "Bipolar disorder, 2024\nmulti-ancestry")
+if (!setequal(af$tag, names(ANC_LABELS))) {
+    stop("Stage 17's ancestry releases are now ", paste(unique(af$tag), collapse = ", "),
+         "; panel f labels ", paste(names(ANC_LABELS), collapse = ", "), ".")
+}
+n_lead <- af[, .(n = uniqueN(n_leads)), by = tag]
+stopifnot(all(n_lead$n == 1L))
+af[, `:=`(region = as_region(region), lo = estimate - 1.96 * se,
+          hi = estimate + 1.96 * se)]
+af[, release := factor(paste0(ANC_LABELS[tag], ", ", label_comma()(n_leads), " leads"),
+                       levels = unique(paste0(ANC_LABELS[names(ANC_LABELS)], ", ",
+                           label_comma()(af[match(names(ANC_LABELS), tag), n_leads]),
+                           " leads")))]
+anc_med <- unique(anc[, .(region = as_region(region), distribution_median)])
+stopifnot(!anyDuplicated(anc_med$region))
+## The median drawn is the distribution of panel e.
+med_chk <- merge(anc_med, dist17[, .(m = median(estimate)), by = region], by = "region")
+stopifnot(nrow(med_chk) == length(regions),
+          all(abs(med_chk$m - med_chk$distribution_median) < 1e-9))
+pZ6 <- ggplot(af, aes(estimate, release, colour = region)) +
+    geom_vline(xintercept = 0, colour = PAL_NULL, linewidth = 0.35) +
+    geom_vline(data = anc_med, aes(xintercept = distribution_median),
+               colour = PAL_CHARCOAL, linetype = "dashed", linewidth = 0.4) +
+    errorbar_h(aes(xmin = lo, xmax = hi), linewidth = 0.45) +
+    geom_point(size = 1.8) +
+    facet_wrap(~ region, nrow = 1) +
+    scale_colour_manual(values = REGION_COLORS, guide = "none") +
+    scale_y_discrete(limits = rev) +
+    labs(x = paste("Log-odds of proximity to trait loci", LAB_PER_SD), y = NULL,
+         caption = paste0("Dashed line, median of the ", uniqueN(dist17$tag), " traits")) +
+    BASE_THEME + NO_TITLES + GRID_Y +
+    theme(axis.text.y = element_text(lineheight = 0.9))
+legend_note(run_dir, S4, "f", paste0(
+    "Ancestry sensitivity of the GWAS side: covariate-adjusted log-odds of ",
+    "proximity to trait loci per SD of relative local genetic influence, with ",
+    "95% intervals (estimate ± 1.96 SE), for the European and multi-ancestry ",
+    "PGC3 schizophrenia releases and the multi-ancestry 2024 bipolar disorder ",
+    "release, under the lead-variant rule of panel e; dashed line, the median ",
+    "of the ", uniqueN(dist17$tag), " traits. Bipolar disorder has no European ",
+    "release in the analysis. The African-ancestry samples are a small minority ",
+    "of each multi-ancestry release, and no African-ancestry psychiatric GWAS ",
+    "yields a genome-wide significant locus, so this is a partial check and not ",
+    "an ancestry-matched test."))
+
+## Four rows: the two region-level panels side by side, the two trait-level
+## summaries side by side, the category view at full width, which needs it
+## for three facets, and the ancestry check (f, 2026-12-14), appended so the
+## letters a-e keep their places.
 ## free(): the top rows would otherwise line their axes up with panel e's
 ## long category labels, which squeezed a and c.
 save_figure((free((pZ1 | pZ2) + plot_layout(widths = c(1, 1))) /
              free((pZ3 | pZ4) + plot_layout(widths = c(0.72, 1.28))) /
-             pZ5) +
-                plot_layout(heights = c(1.0, 1.15, 1.2)) +
+             pZ5 / pZ6) +
+                plot_layout(heights = c(1.0, 1.2, 1.05, 0.55)) +
                 fig_tags() & TAG_THEME,
-            S4, width = FIG_WIDTH_FULL, height = 8.1, fig_dir = fig_dir)
+            S4, width = FIG_WIDTH_FULL, height = 9.4, fig_dir = fig_dir)
 
 write_source_data(rbind(adj, prim, fill = TRUE), paste0(S4, "_panel_a"), unname(SCZR),
                   "results/architecture-axis-tests.tsv", SCRIPT,
@@ -939,10 +1013,200 @@ write_source_data(dist17[, .(region, model, tag, category, role, n_leads, n_link
                         "; estimate is the log-odds of trait-locus proximity per SD of",
                         "the score. Moved from Figure 5 on 2026-12-10"),
                   data_dir)
+write_source_data(merge(af[, .(region, tag, release = one_line(as.character(release)),
+                               n_leads, estimate, se, lo, hi)],
+                        anc_med, by = "region"),
+                  paste0(S4, "_panel_f"), unname(SCZR),
+                  "_m/combined/scz-negative-control-ancestry-{cohort}.tsv; _m/combined/scz-negative-control-traits-{cohort}.tsv",
+                  SCRIPT,
+                  paste("model ==", STAGE17_PRIMARY_MODEL, "; ancestry-sensitivity",
+                        "releases plus the European release stage 17 compares each",
+                        "against (PGC3_SCZ; bipolar has none); lo/hi = estimate +/-",
+                        "1.96 SE; matched_ancestry_test = FALSE"),
+                  data_dir)
 write_source_data(pri, paste0(S4, "_prioritized_loci"), unname(SCZR),
                   "results/locus-evidence.tsv", SCRIPT,
                   "prioritized == TRUE; ranked composite rule, at most five loci per region; not drawn (a supplementary table in the manuscript)",
                   data_dir)
+
+## ====================== Prioritized risk-variant meQTLs in both donor groups
+##
+## Module 09's accepted non-gating check (stages 19-22): the lead risk-variant
+## x CpG pair of each prioritized locus, re-tested in the white American (WA)
+## donors of the pooled arm under the same covariate model (M3a, PCs
+## re-estimated inside those donors). Added 2026-12-14 so the Results'
+## donor-group sentence has a figure rather than only a data file.
+##
+## Both slopes are per ALT allele of the BA genotype file; stage 20 harmonizes
+## the WA dosage to it, and excludes a variant whose allele set differs.
+##
+## CONCORDANCE ONLY (config/analysis_thresholds.yml: donor_group). The run
+## carries concordance_only = TRUE and ancestry_effect_claim_allowed = FALSE,
+## and the figure honours that: it draws each group's estimate with its own
+## interval and computes no difference, ratio or heterogeneity test between
+## them. A WA interval crossing zero, with 55-129 donors, is not read as a
+## group-specific effect.
+S4W <- paste0("figureS_scz_donor_concordance", arm)
+if (cohort != "AA") {
+    message("[skip] ", S4W, ": the WA check re-tests the Black American leads; ",
+            "there is no ", cohort, " arm")
+} else {
+    M09 <- "09_schizophrenia_gwas_loci"
+    ng9 <- read_accepted_nongating_runs(M09)
+    ea_ids <- grep("^scz-all_individuals\\.EA-crossregion-", ng9$run_id, value = TRUE)
+    run_manifest <- function(module, id) fread(
+        file.path(V2_ROOT, module, "_m", "runs", id, "manifest.tsv"),
+        colClasses = "character")
+    man_value <- function(m, f) {
+        v <- unique(m[field == f, value])
+        if (length(v) != 1L) stop("manifest field ", f, " has ", length(v), " values")
+        v
+    }
+    ## The accepted check whose targets came from the accepted BA runs drawn in
+    ## figureS_schizophrenia_application. An older accepted check was made on
+    ## the exploratory LD-clump loci and must not be picked up.
+    on_these <- vapply(ea_ids, function(id) {
+        m <- run_manifest(M09, id)
+        all(vapply(regions, function(r) identical(
+            unique(m[field == paste0("upstream_scz_aa_", r), value]), SCZR[[r]]),
+            logical(1)))
+    }, logical(1))
+    if (sum(on_these) != 1L) {
+        stop(sum(on_these), " accepted WA checks were made on the accepted BA runs (",
+             paste(SCZR, collapse = ", "), "); expected exactly one.")
+    }
+    EA_RUN <- ea_ids[on_these]
+    eman <- run_manifest(M09, EA_RUN)
+    ba_n <- vapply(regions, function(r) as.integer(man_value(run_manifest(
+        "05_cpg_meqtl_burden", man_value(eman, paste0("upstream_meqtl_aa_", r))),
+        "n_donors")), integer(1))
+
+    ea_res <- file.path(V2_ROOT, M09, "_m", "runs", EA_RUN, "results")
+    pw <- fread(file.path(ea_res, "ea-pair-tests.tsv"))
+    rd <- fread(file.path(ea_res, "ea-locus-reading.tsv"))
+    stopifnot(all(pw$concordance_only %in% c(TRUE, "TRUE")),
+              all(pw$gating %in% c(FALSE, "FALSE")),
+              all(pw$ancestry_effect_claim_allowed %in% c(FALSE, "FALSE")),
+              all(pw$run_id == EA_RUN))
+    ld <- pw[is_lead_pair %in% c(TRUE, "TRUE")]
+    if (anyDuplicated(ld[, .(region, locus_id)])) {
+        stop("The WA check has more than one lead pair for a locus.")
+    }
+    ## Its leads are the prioritized loci this module reports for the BA runs.
+    if (!setequal(paste(pri$region, pri$locus_id),
+                  paste(as_region(ld$region), ld$locus_id))) {
+        stop("The WA check's loci are not the prioritized loci of ",
+             paste(SCZR, collapse = ", "), ".")
+    }
+    ld <- merge(ld, rd[, .(region, locus_id, rank, reproduces_bonferroni,
+                           bonferroni_alpha)], by = c("region", "locus_id"))
+    ## The Bonferroni call is stage 22's; recomputed here so the figure cannot
+    ## mark a pair the reading rule did not.
+    B_ALPHA <- unique(ld$bonferroni_alpha)
+    n_testable <- ld[ea_status == "tested", .N]
+    stopifnot(length(B_ALPHA) == 1L)
+    ld[, sign_ok := sign_agrees %in% c(TRUE, "TRUE")]
+    ld[, bonf := ea_status == "tested" & sign_ok & ea_pval < B_ALPHA]
+    if (!identical(ld$bonf, ld$reproduces_bonferroni %in% c(TRUE, "TRUE"))) {
+        stop("Stage 22's Bonferroni reading no longer matches its own p-values.")
+    }
+    ld[, region_f := as_region(region)]
+    ld[, variant := fifelse(grepl("_rs[0-9]+$", risk_variant_id),
+                            sub("^.*_(rs[0-9]+)$", "\\1", risk_variant_id),
+                            sub("^(chr[^_]+)_([0-9]+)_.*$", "\\1:\\2", risk_variant_id))]
+    ld[, proxy := variant != index_snp]
+    setorder(ld, region_f, rank)
+    ## One numeric row per pair across all facets, so the label function can
+    ## look each break up whatever facet it is drawn in.
+    ld[, y := -seq_len(.N)]
+    ld[, row_lab := paste0(locus_id, "  ", variant, fifelse(proxy, " (proxy)", ""))]
+    lab_of <- setNames(ld$row_lab, ld$y)
+    ## The top-ranked locus of each region is bold: PGC3_008 in caudate and
+    ## DLPFC, PGC3_276 in hippocampus, the loci the Results name.
+    bold_y <- ld[rank == 1L, y]
+    y_labels <- function(b) {
+        s <- unname(lab_of[as.character(b)])
+        s[is.na(s)] <- ""
+        parse(text = ifelse(b %in% bold_y, sprintf('bold("%s")', s),
+                            sprintf('plain("%s")', s)))
+    }
+
+    GROUP_LABELS <- c(BA = "BA donors", WA = "WA donors")
+    GROUP_COLORS <- c(BA = PAL_CHARCOAL, WA = PAL_ALT)
+    DODGE <- 0.17
+    long <- rbind(
+        ld[, .(region_f, locus_id, y = y + DODGE, group = "BA",
+               slope = aa_slope, se = aa_slope_se, star = FALSE)],
+        ld[ea_status == "tested",
+           .(region_f, locus_id, y = y - DODGE, group = "WA",
+             slope = ea_slope, se = ea_slope_se, star = bonf)])
+    long[, `:=`(lo = slope - 1.96 * se, hi = slope + 1.96 * se)]
+    untested <- ld[ea_status != "tested", .(region_f, y = y - DODGE)]
+    ea_n <- ld[ea_status == "tested", .(ea_n = unique(ea_n)), by = region_f]
+    stopifnot(!anyDuplicated(ea_n$region_f))
+    strip_lab <- setNames(sprintf("%s   (BA n = %d, WA n = %d)", ea_n$region_f,
+                                  ba_n[names(REGION_LABELS)[match(ea_n$region_f,
+                                                                  REGION_LABELS)]],
+                                  ea_n$ea_n),
+                          as.character(ea_n$region_f))
+
+    pW <- ggplot(long, aes(slope, y, colour = group, shape = group)) +
+        geom_vline(xintercept = 0, colour = PAL_NULL, linewidth = 0.35) +
+        errorbar_h(aes(xmin = lo, xmax = hi), linewidth = 0.45,
+                   show.legend = FALSE) +
+        geom_point(size = 1.7) +
+        geom_text(data = long[star == TRUE], aes(x = hi, label = "*"),
+                  hjust = -0.4, vjust = 0.75, size = 3.2, show.legend = FALSE) +
+        geom_text(data = untested, aes(x = 0, y = y, label = "not testable in WA"),
+                  inherit.aes = FALSE, hjust = -0.06, size = 2.3, colour = "grey45") +
+        facet_wrap(~ region_f, ncol = 1, scales = "free_y",
+                   labeller = as_labeller(strip_lab)) +
+        scale_y_continuous(breaks = ld$y, labels = y_labels,
+                           expand = expansion(add = 0.45)) +
+        scale_colour_manual(values = GROUP_COLORS, labels = GROUP_LABELS, name = NULL) +
+        scale_shape_manual(values = c(BA = 16, WA = 17), labels = GROUP_LABELS,
+                           name = NULL) +
+        labs(x = "Effect on CpG methylation per allele (slope, 95% CI)", y = NULL,
+             caption = sprintf(paste0(
+                 "* WA P < %s (0.05 / %d testable pairs) with the BA sign\n",
+                 "Bold, the top-ranked locus in its region"),
+                 format(signif(B_ALPHA, 2)), n_testable)) +
+        BASE_THEME + NO_TITLES + GRID_Y + KEY_THEME +
+        theme(legend.position = "top", legend.margin = margin(0, 0, -4, 0),
+              strip.background = element_blank(),
+              strip.text = element_text(face = "bold", size = 9, hjust = 0))
+    legend_note(run_dir, S4W, "a", paste0(
+        "For each prioritized schizophrenia locus, the lead risk-variant x CpG ",
+        "pair of the Black American (BA) analysis and the same pair re-tested in ",
+        "the white American (WA) donors under the same covariate model, with ",
+        "genotype and methylation PCs re-estimated within those donors. Points, ",
+        "slope per allele (the BA ALT allele; WA dosage harmonized to it); bars, ",
+        "slope ± 1.96 SE. ", n_testable, " of ", nrow(ld), " pairs are ",
+        "testable in WA; ", ld[ea_status != "tested", paste(region_f, locus_id,
+                                                            collapse = " and ")],
+        " are not, because the variant is absent from the pooled genotype file. ",
+        ld[ea_status == "tested", sum(sign_ok)], " of ", n_testable,
+        " keep the BA sign and ", sum(ld$bonf), " reach the Bonferroni threshold ",
+        "(asterisks). Variants marked proxy are in-cohort LD proxies of the index ",
+        "SNP (r² ≥ 0.8 in BA donors). Concordance only: no difference ",
+        "between the groups is tested, and a WA interval crossing zero, with ",
+        paste(range(ea_n$ea_n), collapse = "-"), " donors, is not evidence of a ",
+        "group-specific effect. Bold, the top-ranked locus in its region."))
+    save_figure(pW, S4W, width = FIG_WIDTH_THREEQ,
+                height = 5.4, fig_dir = fig_dir)
+    write_source_data(
+        ld[, .(region, rank, locus_id, index_snp, risk_variant_id, variant, proxy,
+               ld_r2, cpg_id, vmr_id, ba_n = ba_n[region], aa_slope, aa_slope_se,
+               aa_pval, ea_status, ea_n, ea_slope, ea_slope_se, ea_pval,
+               sign_agrees = sign_ok, bonferroni_alpha = B_ALPHA,
+               reproduces_bonferroni = bonf)],
+        paste0(S4W, "_panel_a"), EA_RUN, "results/ea-pair-tests.tsv; results/ea-locus-reading.tsv",
+        SCRIPT,
+        paste("is_lead_pair == TRUE; one row per prioritized locus; aa_* from the",
+              "BA Module 05 runs, ea_* re-tested in WA donors; concordance only,",
+              "no between-group contrast"),
+        data_dir)
+}
 
 ## ================================ ABC target-gene enrichment (Module 07 stage 09)
 ##
