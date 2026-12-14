@@ -10,7 +10,7 @@
 ##   figureS_partitioned_heritability   Module 06, the accepted cells plus the
 ##                                      accepted non-gating positive control
 ##   figureS_aging_axis                 Module 09b; panel a shared with Figure 5a
-##   figureS_environmental_axis         Module 10; shared with Figure 5d
+##   figureS_environmental_axis         Module 10; shared with Figure 5b
 ##   figureS_schizophrenia_application  Module 09; c-e are the trait-level panels
 ##                                      (d and e moved from Figure 5, 2026-12-10);
 ##                                      f the GWAS ancestry sensitivity (2026-12-14)
@@ -406,12 +406,12 @@ write_source_data(qrt, paste0(S2, "_quartiles"), unname(AGE),
 ## Exploratory and gated on acceptance (AGENTS.md 6). If the acceptance rows
 ## are not in the Module 10 README this block is SKIPPED with a message rather
 ## than failing the run -- the other supplements do not depend on it. The
-## panel is shared with Figure 5d (00_nongenetic_panels.R), which carries the
+## panel is shared with Figure 5b (00_nongenetic_panels.R), which carries the
 ## loader, its guards and the derived caption.
 env <- load_environmental(cohort, regions, run_dir, skip_if_unaccepted = TRUE)
 
 if (env$ok) {
-    ## One column per region (00_nongenetic_panels.R); Figure 5d keeps the
+    ## One column per region (00_nongenetic_panels.R); Figure 5b keeps the
     ## dodged layout. At 140 mm the four rows read without the empty space the
     ## dodged panel left at full width.
     pE <- panel_environmental_by_region(env$eax, env$rel, env$LIM)
@@ -811,10 +811,10 @@ arch18   <- stage17(sprintf("scz-locus-architecture-%s.tsv", cohort))
 psy <- panel_psychiatric_vs_other(traits17, summ17, STAGE17_PRIMARY_MODEL)
 pZ3 <- psy$plot
 legend_note(run_dir, S4, "c", paste(
-    psy$note, "Schizophrenia's place in the full trait distribution is Figure 5b."))
+    psy$note, "Schizophrenia's place in the full trait distribution is Figure 5c."))
 
 ## d. what a trait's estimate tracks, every annotation, both mappability arms.
-## Moved from Figure 5e in the 2026-12-10 redesign; Figure 5c keeps accessible
+## Moved from Figure 5e in the 2026-12-10 redesign; Figure 5d keeps accessible
 ## chromatin in the all-VMR arm as a scatter.
 ##
 ## NO trait may reach q < 0.05 for LINE/L1 ENRICHMENT, in any region or arm.
@@ -861,7 +861,7 @@ pZ4 <- ggplot(ax, aes(region, alab, fill = spearman_rho)) +
           legend.text = element_text(size = 7), legend.margin = margin(-2, 0, 0, 0),
           axis.text.x = element_text(size = 6.8))
 legend_note(run_dir, S4, "d", paste0(
-    "Spearman correlation across traits between a trait's estimate (Figure 5b) ",
+    "Spearman correlation across traits between a trait's estimate (Figure 5c) ",
     "and the enrichment of its loci for each annotation, in all VMRs and under ",
     "the high-mappability restriction; stars give BH q. No trait reaches ",
     "q < 0.05 for LINE/L1 enrichment in any region or arm (0 of ", nrow(l1),
@@ -892,7 +892,7 @@ pZ5 <- ggplot(dist17, aes(estimate, category)) +
          y = NULL, caption = "Dashed line, schizophrenia") +
     BASE_THEME + NO_TITLES + GRID_Y
 legend_note(run_dir, S4, "e", paste0(
-    "The ", uniqueN(dist17$tag), " traits of Figure 5b by GWAS category, one ",
+    "The ", uniqueN(dist17$tag), " traits of Figure 5c by GWAS category, one ",
     "point per trait; dashed line, schizophrenia under the same lead-variant ",
     "rule. GWAS loci were defined from European or European-dominated summary ",
     "statistics; the methylation cohort is admixed African American. Extended ",
