@@ -190,7 +190,14 @@ FIG5 <- paste0("figure5_gwas_nongenetic_axis",
 
 ## ------------------------------------------------- a. the age gradient
 age_panel <- panel_aging_primary(age$per)
-pAge <- age_panel$plot + panel_heading("Age-associated differences")
+## The manuscript's Figure 5 was finished by hand in Inkscape (manuscript
+## commit 58bebff, 2026-12-11): shorter headings, and the symbol keys moved
+## from the panels into the legend. The PI's wording is carried here
+## (2026-12-14) so the rebuilt figure keeps it; the supplement's copies of
+## these panels keep their keys.
+## The legend explains the dagger.
+pAge <- age_panel$plot + labs(caption = NULL) +
+    panel_heading("Age-associated methylation")
 legend_note(run_dir, FIG5, "a", paste(
     age_panel$note, "Gating sensitivities are in figureS_aging_axis b."))
 
@@ -217,8 +224,10 @@ LIM_B <- range(c(0, nic$primary_ci_lower, nic$primary_ci_upper))
 LIM_B <- LIM_B + c(-0.04, 0.16) * diff(LIM_B)
 nic[, offscale := FALSE]
 pEnv <- panel_environmental(nic, LIM_B, legend = TRUE) +
-    labs(x = paste0("Nicotine-associated methylation gradient\n", LAB_PER_SD)) +
-    panel_heading("Nicotine exposure")
+    ## The legend explains the stars and the open circle (see the note above a).
+    labs(x = paste0("Nicotine-associated methylation gradient\n", LAB_PER_SD),
+         caption = NULL) +
+    panel_heading("Nicotine-associated methylation")
 n_raw_nic <- env$eax[exposure == "nicotine" & primary_scale == "raw", .N]
 legend_note(run_dir, FIG5, "b", paste0(
     "Exploratory gradient in nicotine-explained methylation variance per SD of ",
@@ -306,9 +315,10 @@ pC <- ggplot(dist, aes(estimate, region)) +
     ## The PI's shortened wording (2026-12-10), with the shared vocabulary.
     labs(x = paste("Log-odds of GWAS locus proximity", LAB_PER_SD),
          y = NULL,
+         ## The bar and tick are in the legend (see the note above a).
          caption = paste0("\u25cf trait with q < 0.05   \u25cb q \u2265 0.05   ",
-                          "\u25c6 schizophrenia   grey bar, IQR; tick, median")) +
-    BASE_THEME + GRID_Y + panel_heading("Complex-trait loci")
+                          "\u25c6 schizophrenia")) +
+    BASE_THEME + GRID_Y + panel_heading("GWAS locus proximity")
 legend_note(run_dir, FIG5, "c", paste0(
     "Covariate-adjusted log-odds that a VMR lies within 500 kb of a trait's ",
     "lead variant, per SD of relative local genetic influence, for each of ",
@@ -379,13 +389,16 @@ pD <- ggplot(sc, aes(estimate, axis_estimate, colour = region)) +
     geom_text(data = rho_sc, aes(label = lab_q), x = Inf, y = Inf,
               hjust = 1.06, vjust = 2.9, size = 2.4, parse = TRUE,
               colour = "black") +
+    ## The diamond's key sits in each facet, as in the PI's hand edit; the
+    ## legend explains the line (see the note above a).
+    geom_text(data = rho_sc, label = "\u25c6 schizophrenia", x = -Inf, y = -Inf,
+              hjust = -0.08, vjust = -0.9, size = 2.4, colour = "black") +
     facet_wrap(~ region, nrow = 1) +
     scale_colour_manual(values = REGION_COLORS, guide = "none") +
     scale_fill_manual(values = REGION_COLORS, guide = "none") +
     labs(x = "Accessible-chromatin enrichment at trait loci (log-odds)",
-         y = "Log-odds of proximity\nper SD (as in c)",
-         caption = "\u25c6 schizophrenia   line, least-squares fit (descriptive)") +
-    BASE_THEME + GRID_Y + panel_heading("Chromatin context of trait associations")
+         y = "Log-odds of proximity\nper SD (as in c)") +
+    BASE_THEME + GRID_Y + panel_heading("Chromatin context of GWAS loci")
 legend_note(run_dir, FIG5, "d", paste0(
     "One point per trait (n = ", paste(rho_sc$n_traits, collapse = "/"),
     " with a stage-18 fit, caudate/DLPFC/hippocampus): the enrichment of its ",
