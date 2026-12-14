@@ -21,9 +21,17 @@
 ##      PI: "caudate magnitude attenuates after n-matching", never "inflated".
 ##      Tier 3 licenses whether donor count explains the excess and nothing
 ##      more; caudate stays batch-confounded (AGENTS.md 8.1).
-##   D  donor-group axis -- AA-vs-EA ordering agreement on the pooled-discovery
-##      VMR set, against the reliability ceiling it cannot exceed. Concordance
-##      only: no ancestry effect, no pooled rank, no level comparison.
+##
+## The donor-group panel that was D (AA-vs-EA ordering agreement against its
+## reliability ceiling) drew the same Module 08 donor-group-concordance.tsv,
+## from the same accepted run, as Figure 2f: the same estimates, ceilings and
+## donor counts. It was dropped on 2026-12-14 (PI); the donor-group axis is
+## Figure 2f alone, and 12_methods_results_summaries.R cites it there.
+##
+## Panel headings and tags as in the main figures (2026-12-14, PI), not the
+## supplementary NO_TITLES convention in 00_figure_theme.R: the figure is read
+## beside Figure 2 and should look like it. Each panel carries at most a
+## one-line symbol key; the rest is in legend_note().
 ##
 ## Tier 4 (caudate vs other regions) supports nothing and has no panel; its
 ## estimates are the caudate column of A and the full table is Module 08's
@@ -72,22 +80,14 @@ replication <- rd("cross-region-replication.tsv")
 identified  <- rd("identified-difference.tsv")
 ds_reps     <- rd("caudate-downsampling-replicates.tsv")
 ds_summary  <- rd("caudate-downsampling-summary.tsv")
-donor_group <- rd("donor-group-concordance.tsv")
 
 ## The interpretation constraints are guarded here, not trusted: a flag
 ## flipping upstream must stop the figure rather than quietly change what a
-## panel is allowed to say.
+## panel is allowed to say. The donor-group guards moved with that panel to
+## 02_figure2_local_control.R.
 stopifnot(
-    all(donor_group$donor_group_inference == "concordance_only"),
-    !any(as.logical(donor_group$ancestry_effect_claim_allowed)),
-    !any(as.logical(donor_group$pooled_rank_emitted)),
     isTRUE(as.logical(ds_summary$caudate_remains_batch_confounded)),
-    !isTRUE(as.logical(ds_summary$residual_excess_may_be_called_biological)),
-    all(as.numeric(donor_group$spearman_score) <=
-            as.numeric(donor_group$reliability_ceiling) + 1e-6))
-
-rdg_cfg <- load_config("region_donor_generalization")
-GROUP_LABELS <- unlist(config_get(rdg_cfg, "interpretation.group_labels"))
+    !isTRUE(as.logical(ds_summary$residual_excess_may_be_called_biological)))
 
 SCRIPT <- "11_integrated_manuscript_outputs/_h/06_figure_region_donor_generalization.R"
 FIG <- paste0("figure_region_donor_generalization",
@@ -156,10 +156,9 @@ encode_state <- function(d) {
     d
 }
 
-MARK_KEY <- paste0(FDR_KEY, "\n",
-                   "\u25cf replicated across regions   \u25cb not\n",
-                   "Robust regions, n/N: the association survives every sensitivity\n",
-                   "analysis in n of the N regions required\n", PREDICTOR_KEY)
+## One line, as under Figure 3a: the FDR star, the n/N count and the predictor
+## convention are spelled out in the legend (legend_note below), not here.
+MARK_KEY <- "\u25cf replicated   \u25cb not replicated   n/N robust regions"
 ROBUST_COL <- "Robust\nregions"
 
 tile_theme <- BASE_THEME + NO_TITLES +
@@ -235,15 +234,14 @@ pA <- ggplot(cells, aes(region, label)) +
     scale_colour_manual(values = STATE_TEXT, guide = "none") +
     scale_x_discrete(limits = c(REGION_ORDER, "Replicated", ROBUST_COL)) +
     labs(x = NULL, y = NULL, caption = MARK_KEY) +
-    guides(fill = guide_legend(ncol = 2)) +
-    tile_theme +
-    ## Legend above the tiles: at the bottom it sat far below a heatmap that is
-    ## shorter than the right-hand column it is laid out against.
-    theme(strip.text.y = element_text(angle = -90, size = 7.5),
+    guides(fill = guide_legend(nrow = 1)) +
+    tile_theme + panel_heading("Cross-region replication") + KEY_THEME +
+    ## Legend above the tiles, under the heading, as in Figure 3a: at the bottom
+    ## it sat far below a heatmap shorter than the column beside it.
+    theme(strip.text.y = element_text(angle = -90, face = "bold", size = 7.5),
           panel.spacing.y = grid::unit(2.5, "pt"),
           legend.position = "top", legend.margin = margin(0, 0, 2, 0),
-          legend.justification = "left", legend.text = element_text(size = 6.5),
-          plot.caption = element_text(size = 6.5, hjust = 0, colour = PAL_CHARCOAL))
+          legend.justification = "left", legend.text = element_text(size = 6.5))
 
 ## ------------------------------- B. tier 2: DLPFC minus hippocampus, QQ plot
 qq <- identified[testable == TRUE & is.finite(delta_p)]
@@ -301,13 +299,14 @@ pB <- ggplot(qq, aes(expected, observed)) +
              hjust = if (n_claimed == 0) -0.05 else 1.05,
              vjust = if (n_claimed == 0) 1.1 else -0.4, size = 2.3,
              colour = PAL_CHARCOAL, lineheight = 0.9,
-             label = sprintf(paste0("DLPFC vs hippocampus\n%d tests, %d claimed\n",
+             ## The heading names the comparison, so the count no longer does.
+             label = sprintf(paste0("%d tests, %d claimed\n",
                                     "\u25cb %d pass outside\nthe claim family"),
                              n_qq, n_claimed, n_outside)) +
     scale_x_continuous(limits = c(0, NA), expand = expansion(mult = c(0.02, 0.04))) +
     labs(x = expression(Expected~-log[10]~italic(P)),
          y = expression(Observed~-log[10]~italic(P))) +
-    BASE_THEME + NO_TITLES
+    BASE_THEME + panel_heading("DLPFC vs hippocampus differences")
 
 ## ---------------------- C. tier 3: caudate at its own n and at DLPFC's n
 n_full <- as.integer(ds_summary$n_donors_full)
@@ -344,51 +343,17 @@ pC <- ggplot(ds_pts, aes(arm, mean_r2, colour = region)) +
     scale_colour_manual(values = REGION_COLORS, guide = "none") +
     scale_y_continuous(limits = c(0.165, 0.212), breaks = seq(0.17, 0.21, 0.01)) +
     labs(x = NULL, y = expression("Mean held-out"~R^2)) +
-    BASE_THEME + NO_TITLES
-
-## ----------------- D. donor groups: ordering agreement vs reliability ceiling
-dg <- copy(donor_group)
-dg[, region_lab := sprintf("%s\n%d / %d donors", REGION_LABELS[region],
-                           n_donors_a, n_donors_b)]
-dg[, region_lab := factor(region_lab,
-                          levels = rev(region_lab[order(match(region, names(REGION_LABELS)))]))]
-dg[, region_col := as_region(region)]
-
-pD <- ggplot(dg, aes(y = region_lab)) +
-    ## A thin guide to the ceiling, as in Figure 2f: a wide grey bar read as an
-    ## interval (PI, 2026-12-10). The concordance has no interval here.
-    geom_segment(aes(x = 0.6, xend = reliability_ceiling, yend = region_lab),
-                 colour = "grey70", linewidth = 0.4, lineend = "butt") +
-    geom_point(aes(x = reliability_ceiling), shape = 124, size = 4.5,
-               colour = PAL_CHARCOAL) +
-    geom_point(aes(x = spearman_score, colour = region_col), size = 2.4) +
-    geom_text(aes(x = spearman_score,
-                  label = sprintf("%.0f%% of ceiling", 100 * fraction_of_ceiling)),
-              nudge_y = 0.34, size = 2.2, colour = PAL_CHARCOAL) +
-    annotate("text", x = max(dg$reliability_ceiling), y = Inf, vjust = 1.1,
-             hjust = 0.5, size = 2.2, colour = PAL_CHARCOAL,
-             label = "reliability\nceiling", lineheight = 0.85) +
-    scale_colour_manual(values = REGION_COLORS, guide = "none") +
-    scale_x_continuous(limits = c(0.6, 1), breaks = seq(0.6, 1, 0.1),
-                       expand = expansion(mult = c(0, 0.02))) +
-    scale_y_discrete(expand = expansion(add = c(0.5, 1))) +
-    labs(x = sprintf("Spearman ρ, %s vs\n%s donors",
-                     GROUP_LABELS[["AA"]], GROUP_LABELS[["EA"]]),
-         y = NULL) +
-    BASE_THEME + NO_TITLES +
-    theme(axis.text.y = element_text(size = 7.5, lineheight = 0.9),
-          axis.title.x = element_text(size = 8, lineheight = 0.95))
+    BASE_THEME + panel_heading("Caudate at the DLPFC sample size")
 
 ## ----------------------------------------------------------------- layout
-right <- (pB / pC / pD) + plot_layout(heights = c(1, 0.9, 1))
-## Not freed: free(pA) collapses the heatmap's tiles, and freeing pD inside the
-## nested column errors in patchwork 1.3.2, so panel d keeps a small gap above
-## its axis title.
+## Not freed: free(pA) collapses the heatmap's tiles. TAG_THEME_HEADED puts
+## each tag on its heading's line, as in the main figures.
+right <- (pB / pC) + plot_layout(heights = c(1, 0.9))
 figure <- (pA | right) +
-    plot_layout(widths = c(0.78, 1)) +
-    fig_tags() & TAG_THEME
+    plot_layout(widths = c(1, 0.8)) +
+    fig_tags() & TAG_THEME_HEADED
 
-save_figure(figure, FIG, width = FIG_WIDTH_FULL, height = 7.4, fig_dir = fig_dir)
+save_figure(figure, FIG, width = FIG_WIDTH_FULL, height = 6.2, fig_dir = fig_dir)
 
 ## ------------------------------------------------ supplement: sensitivity
 ##
@@ -482,11 +447,7 @@ src <- list(
              "testable == TRUE; claimed = difference_claimed_primary_claim_family (the tier-2 claim); passes_outside = difference_claimed outside the claim family, an auditable denominator, not a claim"),
     c = list(ds_pts[, .(arm, region, replicate, mean_r2)],
              "caudate-downsampling-summary.tsv + caudate-downsampling-replicates.tsv",
-             "all rows; DLPFC reference on DLPFC loci (no cross-region locus intersection)"),
-    d = list(dg[, .(region, cell_a, cell_b, n_donors_a, n_donors_b,
-                    n_loci_comparable, spearman_score, reliability_ceiling,
-                    fraction_of_ceiling, donor_group_inference)],
-             "donor-group-concordance.tsv", "all rows"))
+             "all rows; DLPFC reference on DLPFC loci (no cross-region locus intersection)"))
 ## `_panel_<rendered tag>`: the manuscript number registry in
 ## 10_manuscript_tables.R splits on that marker to map a source table to the
 ## panel it documents. Without it this figure's tables registered as four

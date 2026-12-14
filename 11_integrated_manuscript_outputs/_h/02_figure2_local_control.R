@@ -28,13 +28,16 @@
 ##
 ## Fig. S5 (figureS_score_qc) is drawn here as well, because it needs both arms:
 ## denominators, the unbounded estimate (audit only), the estimator and
-## locus-geometry forest, genic context across the gradient, and the all-donor
-## cross-region density. It replaces the manuscript's pdfLaTeX composite
-## figS6_score_qc and the three figures it was cut from
-## (figureS_local_control_denominators, figureS_local_control_audit_unbounded,
-## figureS_local_genetic_control_all_individuals). Modules 03 and 08 ran in the
-## AA arm only, so Figure 2 is an AA figure and this script runs once, with
-## --cohort AA; the all-donor arm enters through Fig. S5.
+## locus-geometry forest, and genic context across the gradient. It replaces
+## the manuscript's pdfLaTeX composite figS6_score_qc and the three figures it
+## was cut from (figureS_local_control_denominators,
+## figureS_local_control_audit_unbounded,
+## figureS_local_genetic_control_all_individuals). The all-donor cross-region
+## density that was its panel e is its own figure since 2026-12-14
+## (figureS_crossregion_concordance_all_donors, PI), so the manuscript can cite
+## it wherever the all-donor concordance is reported. Modules 03 and 08 ran in
+## the AA arm only, so Figure 2 is an AA figure and this script runs once, with
+## --cohort AA; the all-donor arm enters through Fig. S5 and that figure.
 ##
 ## Which prediction number panel d may carry
 ##   AGENTS.md 7.3 names ONE primary v2 prediction endpoint: `r2_pred_oof`,
@@ -525,9 +528,11 @@ legend_note(run_dir, STEM, "e", paste(
 ##
 ## Module 08's donor-group concordance: the ranking estimated separately in
 ## Black American and non-Hispanic white American donors, compared on shared
-## loci, against the reliability ceiling the comparison cannot exceed. The same
-## numbers as Fig. S10's panel, which stays as it is; module 08 is AA-keyed and
-## spans the three regions under the literal region `crossregion`.
+## loci, against the reliability ceiling the comparison cannot exceed. The
+## region/donor figure (06_figure_region_donor_generalization.R) drew the same
+## numbers as its panel d until 2026-12-14, when that copy was dropped; this is
+## the only one. Module 08 is AA-keyed and spans the three regions under the
+## literal region `crossregion`.
 RDG <- require_accepted_upstream("08_region_donor_generalization", cohort,
                                  "crossregion")$run_id
 rdg_dir <- file.path(V2_ROOT, "08_region_donor_generalization", "_m", "runs", RDG,
@@ -602,7 +607,8 @@ save_figure(figure, STEM, width = FIG_WIDTH_FULL, height = 6.8, fig_dir = fig_di
 ##   b  the unbounded joint estimate, AUDIT ONLY (AA)
 ##   c  estimators and locus geometry, both arms (Figure 2a until 2026-12-10)
 ##   d  genic context across the gradient, both arms (Figure 2e until then)
-##   e  cross-region concordance with all donors
+## Panel e, the cross-region concordance with all donors, is drawn after it as
+## a figure of its own.
 elig_all <- arm_all$elig
 dec_all  <- add_decile(elig_all)
 
@@ -729,17 +735,11 @@ pCtx <- ggplot(ctx_show, aes(as.integer(decile), frac, colour = region)) +
     BASE_THEME + NO_TITLES + DECILE_AXIS_THEME +
     theme(strip.text.y.right = element_text(angle = -90, face = "bold", size = 8))
 
-## e. Cross-region concordance with all donors. The spacer keeps the colour bar
-## beside the fixed-aspect facets instead of at the page's right edge.
-pairs_all <- region_pairs(elig_all)
-pDensAll <- density_panel(pairs_all) + NO_TITLES
-
 s5_top <- (pDenom | pAudit) + plot_layout(widths = c(1, 1))
-s5_bot <- (pDensAll | plot_spacer()) + plot_layout(widths = c(2.4, 1))
-figS5 <- (free(s5_top) / pForest / free(pCtx) / free(s5_bot)) +
-    plot_layout(heights = c(0.85, 1.15, 1.1, 1.05)) +
+figS5 <- (free(s5_top) / pForest / free(pCtx)) +
+    plot_layout(heights = c(0.85, 1.15, 1.1)) +
     fig_tags() & TAG_THEME
-save_figure(figS5, S5, width = FIG_WIDTH_FULL, height = 9.2, fig_dir = fig_dir)
+save_figure(figS5, S5, width = FIG_WIDTH_FULL, height = 7.4, fig_dir = fig_dir)
 for (p in list(
     c("a", paste("VMRs scored per region in Black American donors, divided into",
                  "eligible and excluded VMRs; exclusion reasons in the source data.")),
@@ -754,10 +754,26 @@ for (p in list(
                  "all donors; Fisher-z 95% intervals.")),
     c("d", paste("Percentage of VMRs in promoter, intronic and intergenic context by",
                  "decile of relative local genetic influence, in both donor sets;",
-                 "descriptive proportions, no enrichment test.")),
-    c("e", paste("Cross-region concordance with all donors, drawn as in Figure 2e.")))) {
+                 "descriptive proportions, no enrichment test.")))) {
     legend_note(run_dir, S5, p[[1]], p[[2]])
 }
+
+## ======================= all-donor cross-region concordance, a figure of its own
+##
+## Figure 2e repeated with all donors (Black American and non-Hispanic white
+## American), one row across the page; Fig. S5e until 2026-12-14. One panel, so
+## no tag or heading: the legend title names it. The density, matching and
+## Spearman are Figure 2e's own (density_panel, region_pairs), so the two
+## figures differ only in the donors.
+S_ALLCONC <- "figureS_crossregion_concordance_all_donors"
+pairs_all <- region_pairs(elig_all)
+save_figure(density_panel(pairs_all) + NO_TITLES, S_ALLCONC,
+            width = FIG_WIDTH_FULL, height = 2.75, fig_dir = fig_dir)
+legend_note(run_dir, S_ALLCONC, "a", paste(
+    "As Figure 2e, with all donors: VMRs matched across regions by widest",
+    "genomic overlap, placed by their within-region rank of relative local",
+    "genetic influence in each region, as a 2-D density; dashed line, identity.",
+    "Spearman rho and the number of matched VMRs printed per pair."))
 
 ## ---------------------------------------------------------- source data
 ## Panel names follow the RENDERED tag.
@@ -819,12 +835,13 @@ sd(ctx_sum, S5, "d", c(runs_both, vapply(regions, function(r) QC_REFRESH_RUN(coh
    paste(TBL_BOTH, "+ 01_vmr_catalog qc/distance_to_nearest_gene.tsv"),
    paste(FILTER, "; both arms; joined on vmr_id; descriptive proportions, no",
          "enrichment test"))
-sd(pairs_all$summary[, .(pair, rho, lo, hi, n)], S5, "e", arm_all$runs, TBL(ALL_ARM),
+sd(pairs_all$summary[, .(pair, rho, lo, hi, n)], S_ALLCONC, "a", arm_all$runs,
+   TBL(ALL_ARM),
    paste(FILTER, "; all donors; loci matched across regions by widest overlap"))
-sd(pairs_all$loci, S5, "e_loci", arm_all$runs, TBL(ALL_ARM),
+sd(pairs_all$loci, S_ALLCONC, "a_loci", arm_all$runs, TBL(ALL_ARM),
    paste(FILTER, "; all donors; the matched loci drawn in the 2-D density"))
 
-message("[done] Figure 2 and Fig. S5 written to ", fig_dir)
+message("[done] Figure 2, Fig. S5 and ", S_ALLCONC, " written to ", fig_dir)
 
 #### Reproducibility information ####
 print("Reproducibility information:")

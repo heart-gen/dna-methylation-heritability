@@ -282,12 +282,14 @@ add("- Tier 3, caudate at DLPFC's donor count: mean held-out R2 ",
     num(gc[replicate == "reference", mean_r2], 3), " ",
     key("figure_region_donor_generalization", "c"),
     ". Tier 3 licenses only whether donor count explains the excess.")
-gd <- src("figure_region_donor_generalization", "panel_d")
+## Figure 2f since 2026-12-14: the region/donor figure's panel d repeated it
+## (the same Module 08 table and run) and was dropped.
+gd <- src("figure2_local_genetic_control", "panel_f")
 add("- Donor-group ordering agreement (concordance only): Spearman ",
     per_region(gd, function(r) paste0(num(r$spearman_score), " (",
                                        pct(r$fraction_of_ceiling, 0),
                                        " of its reliability ceiling)")),
-    " ", key("figure_region_donor_generalization", "d"), ".")
+    " ", key("figure2_local_genetic_control", "f"), ".")
 
 ## -------------------------------------------------------------- 6. GWAS
 add("")
