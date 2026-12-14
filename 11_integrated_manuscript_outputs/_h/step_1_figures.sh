@@ -1,8 +1,7 @@
 #!/bin/bash
-#SBATCH --account=b1042
-#SBATCH --partition=genomics
-#SBATCH --qos=buyin
-#SBATCH --time=06:00:00
+#SBATCH --account=p32505
+#SBATCH --partition=short
+#SBATCH --time=00:20:00
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
 #SBATCH --cpus-per-task=4
@@ -23,6 +22,11 @@
 # Usage, from the module's _m directory:
 #   cd 11_integrated_manuscript_outputs/_m && mkdir -p logs
 #   RUN_ID=fig-all-20260826-a sbatch ../_h/step_1_figures.sh
+#
+# Resources (2026-12-14): the full build took 4-10 minutes in every run since
+# 2026-10 (the 2026-12-14 run peaked at 4.7 GB), so it asks the short
+# partition for 20 minutes, about twice the longest run, instead of 6 hours
+# on genomics.
 
 # SLURM copies this script into a spool directory, so BASH_SOURCE does not
 # point at the repository. Resolve the root from the submission directory.
@@ -31,6 +35,12 @@ while [ "$_ROOT" != "/" ] && [ ! -d "$_ROOT/.git" ]; do _ROOT=$(dirname "$_ROOT"
 source "$_ROOT/00_shared/slurm.sh"
 
 : "${RUN_ID:?set RUN_ID}"
+
+# The figure font. 00_figure_theme.R stops unless "sans" resolves to Nimbus
+# Sans, and fontconfig reads this file once, before R starts, so it has to be
+# exported here (same path as FIG_FONTCONFIG in the theme). Without it every
+# figure run since the font check (2026-12-10) stopped at the first builder.
+export FONTCONFIG_FILE="${FONTCONFIG_FILE:-/projects/b1213/users/kynon/software/fig-fonts/fonts.conf}"
 
 # Execute the run's own snapshot of _h/, not the live working tree. The submit
 # driver copies _h/ and config/ into {run_dir}/code and exports V2_RUN_CODE, so
