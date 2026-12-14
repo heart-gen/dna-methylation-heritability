@@ -193,7 +193,7 @@ load_environmental <- function(cohort, regions, run_dir,
          rel = rel, LIM = LIM, cap = cap)
 }
 
-#' Stage B exposure gradients: Figure 5b and figureS_environmental_axis.
+#' Stage B exposure gradients: Figure 5d and figureS_environmental_axis.
 #'
 #' `legend = FALSE` drops the region key: inside Figure 5 the key is drawn once
 #' for the whole figure from panel e, and a second copy over this panel is what
@@ -228,13 +228,13 @@ panel_environmental <- function(rel, LIM, legend = TRUE) {
 
 #' figureS_environmental_axis: the same estimates, one column per region.
 #'
-#' Figure 5b dodges the regions inside each family row, which reads at its
+#' Figure 5d dodges the regions inside each family row, which reads at its
 #' half width. As the whole supplementary figure it did not (2026-12-14): the
 #' regions were told apart by colour alone, the two printed off-scale estimates
 #' sat over the neighbouring intervals, and the rows with one or two regions
 #' left the lower half empty. Here each region is a column and each cell holds
 #' one interval, so a family reads across its row. Same loader, window and
-#' stars as Figure 5b; only the layout differs.
+#' stars as Figure 5d; only the layout differs.
 #'
 #' A cell with no ratio-scale estimate says why instead of staying blank: the
 #' family's mean exposure-explained variance is not positive in that region
@@ -311,7 +311,7 @@ panel_environmental_by_region <- function(eax, rel, LIM) {
 ## indistinguishable from the rest. A null with one number per region, it was
 ## the main figure's panel c until the age and exposure gradients took its
 ## place; the headline it supports (schizophrenia is a typical trait) still
-## stands in Figure 5d, and the contrast itself is figureS_schizophrenia_application d.
+## stands in Figure 5c, and the contrast itself is figureS_schizophrenia_application d.
 panel_psychiatric_vs_other <- function(traits, summ, model_id) {
     psy <- traits[in_distribution == TRUE & model == model_id & is.finite(estimate)]
     ## Short labels: "Psychiatric-neurologic" and "All other traits" overlapped at
