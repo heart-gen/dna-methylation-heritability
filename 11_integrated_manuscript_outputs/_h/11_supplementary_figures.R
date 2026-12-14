@@ -11,9 +11,10 @@
 ##                                      accepted non-gating positive control
 ##   figureS_aging_axis                 Module 09b; panel a shared with Figure 5a
 ##   figureS_environmental_axis         Module 10; shared with Figure 5b
-##   figureS_schizophrenia_application  Module 09; c-e are the trait-level panels
-##                                      (d and e moved from Figure 5, 2026-12-10);
-##                                      f the GWAS ancestry sensitivity (2026-12-14)
+##   figureS_schizophrenia_application  Module 09; b, c and e are the trait-level
+##                                      panels (c and e moved from Figure 5,
+##                                      2026-12-10); d the locus evidence (b until
+##                                      2026-12-14); f the GWAS ancestry sensitivity
 ##   figureS_scz_donor_concordance      Module 09's WA check of the prioritized
 ##                                      loci, concordance only (2026-12-14)
 ##
@@ -746,8 +747,10 @@ legend_note(run_dir, S4, "a", paste(
     "schizophrenia-linked VMRs sit lower on the local genetic-control axis. The",
     "depletion is trait-general (Figure 5); schizophrenia is a typical example."))
 
-## Locus evidence tiers. Counts of loci carrying each independent line of
-## support, so the reader sees how thin or thick each tier is.
+## d. Locus evidence tiers (panel b until 2026-12-14, moved after the matrix
+## because the Results cite it last; PI). Counts of loci carrying each
+## independent line of support, so the reader sees how thin or thick each tier
+## is.
 EV <- c(has_significant_risk_variant_cpg_meqtl = "CpG meQTL support",
         has_transcriptional_coupling          = "Transcriptional coupling",
         has_external_genetic_support          = "GTEx support",
@@ -764,12 +767,19 @@ pZ2 <- ggplot(ev, aes(n_loci, tier, fill = region)) +
               hjust = -0.25, size = 2.2, colour = "black") +
     scale_fill_manual(values = REGION_COLORS, name = NULL) +
     scale_x_continuous(expand = expansion(mult = c(0, 0.16))) +
-    labs(x = "Schizophrenia-risk loci with the evidence type", y = NULL) +
+    ## Wrapped since d shares its row with the matrix (2026-12-14).
+    scale_y_discrete(labels = scales::label_wrap(15)) +
+    labs(x = "Schizophrenia-risk loci\nwith the evidence type", y = NULL) +
     BASE_THEME + NO_TITLES + GRID_X +
-    theme(legend.position = "top", legend.margin = margin(0, 0, -4, 0))
+    ## Inside, in the empty upper right beside the two shortest tiers, so d
+    ## does not shrink the matrix it shares a row with (2026-12-14).
+    theme(legend.position = "inside", legend.position.inside = c(0.99, 0.99),
+          legend.justification = c(1, 1), legend.key.size = unit(8, "pt"),
+          legend.text = element_text(size = 7),
+          legend.background = element_blank(), legend.margin = margin(0, 0, 0, 0))
 ## locus-evidence.tsv has one row per tested locus, linked to a VMR or not, so
 ## the denominator and the linked count are stated separately.
-legend_note(run_dir, S4, "b", paste0(
+legend_note(run_dir, S4, "d", paste0(
     "Counts of schizophrenia-risk loci carrying each evidence type, out of ",
     lev[, uniqueN(locus_id), by = region][, paste(V1, collapse = "/")],
     " PGC3 published genome-wide significant loci, of which ",
@@ -807,13 +817,13 @@ summ17   <- stage17(sprintf("scz-negative-control-summary-%s.tsv", cohort))
 axlink18 <- stage17(sprintf("scz-locus-architecture-axis-link-%s.tsv", cohort))
 arch18   <- stage17(sprintf("scz-locus-architecture-%s.tsv", cohort))
 
-## c. psychiatric vs other traits, displaced from the main figure 2026-10-22.
+## b. psychiatric vs other traits, displaced from the main figure 2026-10-22.
 psy <- panel_psychiatric_vs_other(traits17, summ17, STAGE17_PRIMARY_MODEL)
 pZ3 <- psy$plot
-legend_note(run_dir, S4, "c", paste(
+legend_note(run_dir, S4, "b", paste(
     psy$note, "Schizophrenia's place in the full trait distribution is Figure 5c."))
 
-## d. what a trait's estimate tracks, every annotation, both mappability arms.
+## c. what a trait's estimate tracks, every annotation, both mappability arms.
 ## Moved from Figure 5e in the 2026-12-10 redesign; Figure 5d keeps accessible
 ## chromatin in the all-VMR arm as a scatter.
 ##
@@ -860,7 +870,7 @@ pZ4 <- ggplot(ax, aes(region, alab, fill = spearman_rho)) +
           legend.title = element_text(size = 7.5, vjust = 0.9),
           legend.text = element_text(size = 7), legend.margin = margin(-2, 0, 0, 0),
           axis.text.x = element_text(size = 6.8))
-legend_note(run_dir, S4, "d", paste0(
+legend_note(run_dir, S4, "c", paste0(
     "Spearman correlation across traits between a trait's estimate (Figure 5c) ",
     "and the enrichment of its loci for each annotation, in all VMRs and under ",
     "the high-mappability restriction; stars give BH q. No trait reaches ",
@@ -968,16 +978,17 @@ legend_note(run_dir, S4, "f", paste0(
     "yields a genome-wide significant locus, so this is a partial check and not ",
     "an ancestry-matched test."))
 
-## Four rows: the two region-level panels side by side, the two trait-level
-## summaries side by side, the category view at full width, which needs it
-## for three facets, and the ancestry check (f, 2026-12-14), appended so the
-## letters a-e keep their places.
+## Four rows, in the order the Results cite them (2026-12-14, PI: the locus
+## evidence moves after the matrix): the axis depletion beside the
+## psychiatric-vs-other contrast, the annotation matrix beside the locus
+## evidence, the category view at full width, which needs it for three
+## facets, and the ancestry check (f).
 ## free(): the top rows would otherwise line their axes up with panel e's
-## long category labels, which squeezed a and c.
-save_figure((free((pZ1 | pZ2) + plot_layout(widths = c(1, 1))) /
-             free((pZ3 | pZ4) + plot_layout(widths = c(0.72, 1.28))) /
+## long category labels, which squeezed a and b.
+save_figure((free((pZ1 | pZ3) + plot_layout(widths = c(1, 0.8))) /
+             free((pZ4 | pZ2) + plot_layout(widths = c(1.6, 1))) /
              pZ5 / pZ6) +
-                plot_layout(heights = c(1.0, 1.2, 1.05, 0.55)) +
+                plot_layout(heights = c(0.95, 1.4, 1.0, 0.55)) +
                 fig_tags() & TAG_THEME,
             S4, width = FIG_WIDTH_FULL, height = 9.4, fig_dir = fig_dir)
 
@@ -985,11 +996,11 @@ write_source_data(rbind(adj, prim, fill = TRUE), paste0(S4, "_panel_a"), unname(
                   "results/architecture-axis-tests.tsv", SCRIPT,
                   "predictor == 'local_snp_contribution_score_z'; rendered: model == 'logistic_adjusted' (lo/hi = estimate +/- 1.96 SE); the wilcoxon_rank_sum row is the direction check. Direction lower_in_scz_linked (a depletion) in all three regions; trait-general, never schizophrenia-specific",
                   data_dir)
-write_source_data(ev, paste0(S4, "_panel_b"), unname(SCZR),
+write_source_data(ev, paste0(S4, "_panel_d"), unname(SCZR),
                   "results/locus-evidence.tsv", SCRIPT,
                   "counts of SCZ-risk loci carrying each evidence type; PGC3 published loci (mostly European multi-ancestry GWAS); caudate is batch-confounded",
                   data_dir)
-write_source_data(psy$wil, paste0(S4, "_panel_c"), unname(SCZR),
+write_source_data(psy$wil, paste0(S4, "_panel_b"), unname(SCZR),
                   "_m/combined/scz-negative-control-summary-{cohort}.tsv", SCRIPT,
                   paste("model ==", STAGE17_PRIMARY_MODEL,
                         "; psychiatric vs all other traits, two-sided Wilcoxon rank-sum;",
@@ -997,7 +1008,7 @@ write_source_data(psy$wil, paste0(S4, "_panel_c"), unname(SCZR),
                   data_dir)
 write_source_data(ax[, .(region, annotation, adjustment, arm, n_traits, spearman_rho,
                          spearman_p, q, median_annotation_estimate, interpretation)],
-                  paste0(S4, "_panel_d"), unname(SCZR),
+                  paste0(S4, "_panel_c"), unname(SCZR),
                   "_m/combined/scz-locus-architecture-axis-link-{cohort}.tsv", SCRIPT,
                   paste("adjustment == 'technical'; both arms shown. NO trait reaches",
                         "q < 0.05 for LINE/L1 enrichment in any region or arm; the",

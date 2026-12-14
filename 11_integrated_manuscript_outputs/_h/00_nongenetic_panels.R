@@ -6,7 +6,7 @@
 ## complex-trait loci, and they also anchor their own supplementary figures
 ## (figureS_aging_axis a, figureS_environmental_axis), which keep the
 ## sensitivity detail. The psychiatric-vs-other contrast left Figure 5 for
-## figureS_schizophrenia_application d on 2026-10-22.
+## figureS_schizophrenia_application on 2026-10-22 (panel b since 2026-12-14).
 ##
 ## One builder per panel, sourced by 09_figure5_gwas_nongenetic_axis.R and
 ## 11_supplementary_figures.R. Two copies of a panel is how v1's figures
@@ -311,7 +311,7 @@ panel_environmental_by_region <- function(eax, rel, LIM) {
 ## indistinguishable from the rest. A null with one number per region, it was
 ## the main figure's panel c until the age and exposure gradients took its
 ## place; the headline it supports (schizophrenia is a typical trait) still
-## stands in Figure 5d, and the contrast itself is figureS_schizophrenia_application d.
+## stands in Figure 5c, and the contrast itself is figureS_schizophrenia_application b.
 panel_psychiatric_vs_other <- function(traits, summ, model_id) {
     psy <- traits[in_distribution == TRUE & model == model_id & is.finite(estimate)]
     ## Short labels: "Psychiatric-neurologic" and "All other traits" overlapped at
