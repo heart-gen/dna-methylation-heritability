@@ -408,10 +408,18 @@ write_source_data(qrt, paste0(S2, "_quartiles"), unname(AGE),
 env <- load_environmental(cohort, regions, run_dir, skip_if_unaccepted = TRUE)
 
 if (env$ok) {
-    pE <- panel_environmental(env$rel, env$LIM)
+    ## One column per region (00_nongenetic_panels.R); Figure 5b keeps the
+    ## dodged layout. At 140 mm the four rows read without the empty space the
+    ## dodged panel left at full width.
+    pE <- panel_environmental_by_region(env$eax, env$rel, env$LIM)
     S3 <- paste0("figureS_environmental_axis", arm)
-    legend_note(run_dir, S3, "a", env$cap)
-    save_figure(pE, S3, width = FIG_WIDTH_FULL, height = 4.0, fig_dir = fig_dir)
+    legend_note(run_dir, S3, "a", paste(
+        env$cap,
+        "A cell reading \"mean \u2264 0, no ratio\" marks a family whose mean",
+        "exposure-explained variance is not positive in that region, so no",
+        "ratio-scale gradient exists; an arrow marks an interval that continues",
+        "past the axis."))
+    save_figure(pE, S3, width = FIG_WIDTH_THREEQ, height = 2.7, fig_dir = fig_dir)
     write_source_data(env$eax, paste0(S3, "_panel_a"),
                       env$runs,
                       "_m/combined/environmental-axis-per-region-{cohort}.tsv",

@@ -226,6 +226,85 @@ panel_environmental <- function(rel, LIM, legend = TRUE) {
         theme(legend.position = "top", legend.margin = margin(0, 0, -4, 0))
 }
 
+#' figureS_environmental_axis: the same estimates, one column per region.
+#'
+#' Figure 5b dodges the regions inside each family row, which reads at its
+#' half width. As the whole supplementary figure it did not (2026-12-14): the
+#' regions were told apart by colour alone, the two printed off-scale estimates
+#' sat over the neighbouring intervals, and the rows with one or two regions
+#' left the lower half empty. Here each region is a column and each cell holds
+#' one interval, so a family reads across its row. Same loader, window and
+#' stars as Figure 5b; only the layout differs.
+#'
+#' A cell with no ratio-scale estimate says why instead of staying blank: the
+#' family's mean exposure-explained variance is not positive in that region
+#' (`raw` scale, so no ratio exists), or the family was not eligible there.
+#' An interval that runs past the window ends in an arrow, and its estimate is
+#' printed under it; a point estimate outside the window is not drawn.
+panel_environmental_by_region <- function(eax, rel, LIM) {
+    fams <- levels(rel$fam)
+    regs <- levels(rel$region)
+    d <- copy(rel)
+    d[, `:=`(x0 = pmax(primary_ci_lower, LIM[1]),
+             x1 = pmin(primary_ci_upper, LIM[2]),
+             cut_lo = primary_ci_lower < LIM[1],
+             cut_hi = primary_ci_upper > LIM[2],
+             on_scale = primary_beta >= LIM[1] & primary_beta <= LIM[2],
+             off_lab = gsub("-", "\u2212", off_lab, fixed = TRUE))]
+
+    have <- d[, paste(fam, region)]
+    raw <- eax[primary_scale == "raw", paste(fam, region)]
+    empty <- CJ(fam = fams, region = regs)[!paste(fam, region) %chin% have]
+    empty[, lab := fifelse(paste(fam, region) %chin% raw,
+                           "mean \u2264 0, no ratio", "not eligible")]
+    empty[, `:=`(fam = factor(fam, levels = fams),
+                 region = factor(region, levels = regs))]
+
+    ## The arrow is its own short segment ending on the window edge, so the
+    ## head sits at the edge whatever the interval's clipped length.
+    AR <- arrow(length = unit(1.5, "mm"), angle = 25, type = "closed")
+    STUB <- 0.1
+    LW <- 0.55
+    ggplot(d, aes(y = fam, colour = region)) +
+        geom_vline(xintercept = 0, colour = PAL_NULL, linewidth = 0.35) +
+        geom_segment(aes(x = x0, xend = x1, yend = fam), linewidth = LW) +
+        geom_segment(data = d[cut_lo == TRUE],
+                     aes(x = LIM[1] + STUB, xend = LIM[1], yend = fam),
+                     linewidth = LW, arrow = AR) +
+        geom_segment(data = d[cut_hi == TRUE],
+                     aes(x = LIM[2] - STUB, xend = LIM[2], yend = fam),
+                     linewidth = LW, arrow = AR) +
+        geom_point(data = d[on_scale == TRUE],
+                   aes(x = primary_beta, shape = fdr_call_undetermined),
+                   size = 2.1, fill = "white", stroke = 0.7) +
+        geom_text(data = d[stars != ""], aes(x = x1, label = stars),
+                  hjust = -0.3, vjust = 0.75, size = 3, show.legend = FALSE) +
+        ## On a white label, so the zero line does not run through the text.
+        geom_label(data = d[offscale == TRUE], aes(x = LIM[1], label = off_lab),
+                   hjust = 0, vjust = 1.35, size = 2.4, colour = "grey30",
+                   fill = "white", linewidth = 0, label.padding = unit(0.6, "pt"),
+                   show.legend = FALSE) +
+        geom_label(data = empty, aes(x = LIM[1], y = fam, label = lab),
+                   inherit.aes = FALSE, hjust = 0, size = 2.4, colour = "grey55",
+                   fill = "white", linewidth = 0, label.padding = unit(0.6, "pt")) +
+        facet_grid(. ~ region) +
+        scale_x_continuous(breaks = seq(-1, 0.5, by = 0.5),
+                           labels = function(x) gsub("-", "\u2212", format(x), fixed = TRUE)) +
+        coord_cartesian(xlim = LIM) +
+        scale_y_discrete(labels = function(x) sub(" (", "\n(", x, fixed = TRUE)) +
+        scale_colour_manual(values = REGION_COLORS, guide = "none") +
+        scale_shape_manual(values = c(`FALSE` = 16, `TRUE` = 21), guide = "none") +
+        labs(x = paste0("Exposure-explained variance gradient\n", LAB_PER_SD),
+             y = NULL,
+             caption = paste0(SIG_KEY, if (any(rel$fdr_call_undetermined))
+                 "   \u25cb FDR call undetermined" else "")) +
+        BASE_THEME + NO_TITLES + GRID_Y + KEY_THEME +
+        theme(axis.line.y = element_blank(), axis.ticks.y = element_blank(),
+              axis.text.y = element_text(lineheight = 0.9),
+              panel.spacing.x = unit(12, "pt"),
+              strip.text = element_text(face = "bold", size = 9))
+}
+
 ## ====================================== Psychiatric vs other traits (Module 09)
 ##
 ## Stage 17's category contrast: psychiatric-neurologic traits are
