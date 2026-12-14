@@ -186,12 +186,15 @@ for (o in names(OUT)) {
         ". Permitted claim: \"", cl[outcome == o, permitted_claim], "\" ",
         key("figure3_repeat_repressive_architecture_claims"), ".")
 }
-f3b <- src("figure3_repeat_repressive_architecture", "panel_b")
+## Since the 2026-12-10 redesign these estimates are rows of panel a's source
+## data (outcome_role other than bh_family); panel b is overlap by decile.
+f3b <- f3a[outcome_role != "bh_family"]
+if (nrow(f3b) == 0) stop("Figure 3a source data has no rows outside the BH family.")
 add("- Outside the BH family (contrasts, specificity control, descriptive), per-SD associations: ",
     paste(vapply(split(f3b, f3b$outcome), function(d)
         paste0(d$outcome[1], " ", per_region(d, function(r) num(r$estimate, 3))),
         character(1)), collapse = "; "),
-    " ", key("figure3_repeat_repressive_architecture", "b"),
+    " ", key("figure3_repeat_repressive_architecture", "a"),
     ". Overlap is overlap: no activity, retrotransposition or cell-of-origin claim.")
 
 ## ------------------------------------------------- 4. meQTL and coupling
