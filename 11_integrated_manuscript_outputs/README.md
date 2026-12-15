@@ -2,8 +2,21 @@
 
 Consumes only accepted immutable upstream runs and produces every manuscript number, table, and figure.
 
-**Status: accepted as `fig-all-20261022-b`**, built locally (R 4.6.1, no
-SLURM) after the figure-file consolidation of 2026-10-22: one PDF per
+**Status: accepted as `fig-all-20261215`** (recorded 2026-12-15), the figure
+run the manuscript prints after the Genome Research figure redesign of
+2026-12-10 to 2026-12-15 (Figures 2-5 and the supplementary figures). It was
+built on Quest (`qnode0261`, SLURM job 6955157, R 4.4.3) at `3bd066059` with
+`git_dirty = false` and a `code/` snapshot, from 56 accepted upstream runs: the
+50 of `fig-all-20261022-b` plus the Module 04 non-gating runs
+`rra-AA-crossregion-20261007`, `-20261007-a` and `-20261202` and the Module 09
+run `scz-all_individuals.EA-crossregion-20261016`. It supersedes the
+intermediate builds `fig-all-20261214` and `fig-all-20261214-{a,b,c}`. The
+manuscript's Fig. S10 is drawn outside this run, by `fig-AA-corsiv-20261202-b`;
+that run is recorded below as an accepted non-gating figure run, so
+Supplementary Data 14 carries the source tables of every printed figure.
+
+**Previously (2026-10-22): accepted as `fig-all-20261022-b`**, built locally
+(R 4.6.1, no SLURM) after the figure-file consolidation of 2026-10-22: one PDF per
 manuscript main figure, the held-out prediction panel as its own
 `figure1_held_out_prediction`, the catalog as `figureS_vmr_catalog` with
 VMRs per Mb and both arrays in one panel, and every all-donor variant under a
@@ -104,7 +117,18 @@ three are properties of Module 11 rather than oversights:
 
 | run_id | cohort | region | vmr_set_id | accepted_on | accepted_by | decision | notes |
 |---|---|---|---|---|---|---|---|
-| fig-all-20261022-b | all | crossregion | see `tables/exclusions-and-denominators.tsv` (6 cells: arm × region) | 2026-10-22 | Kynon J. Benjamin | ACCEPTED_MANUSCRIPT_OUTPUTS | Built locally on `quickball` (R 4.6.1, `~/R/library`, no SLURM; the 1000 Genomes panel and the GENCODE v47 chromosome sizes read from the tracked mirrors under `inputs/`) at `2278316a9` with `git_dirty = false` and a `code/` snapshot (40 files); 25 figures, 78 source tables. Replaces fig-all-20261022-a after the figure-file consolidation: one PDF per manuscript main figure. `figure2_local_genetic_control` is the three-panel manuscript arrangement (the `_manuscript` copy is retired), the prediction panel is `figure1_held_out_prediction`, the catalog is `figureS_vmr_catalog[_all_individuals]` with panel b as VMRs per Mb of chromosome and panel d showing 450K and EPIC together (the `_epic` figures are retired), and the all-donor Figure 2 is `figureS_local_genetic_control_all_individuals`. Against fig-all-20261022-a only those figures' source tables are new, renamed or re-lettered; Table 1, the cross-region QC screen and every other source table are byte-identical. Every PNG viewed, both arms. |
+| fig-all-20261215 | all | crossregion | see `tables/exclusions-and-denominators.tsv` (6 cells: arm × region) | 2026-12-15 | Kynon J. Benjamin | ACCEPTED_MANUSCRIPT_OUTPUTS | Built on Quest (`qnode0261`, SLURM job 6955157, R 4.4.3) at `3bd066059` with `git_dirty = false` and a `code/` snapshot (45 files); 25 figures, 96 source tables, 56 upstream runs. Replaces fig-all-20261022-b after the Genome Research figure redesign (2026-12-10 to 2026-12-15); the figures the manuscript prints are this run's, restyled by hand in the manuscript repository (`build/README-figures.md`). |
+
+### Accepted non-gating figure runs
+
+Figure runs that draw one manuscript figure outside the figure run of record.
+They sit under their own heading so `read_accepted_runs()` never sees them, and
+nothing gates on them; `supplementary_data/_h/build_release.py` releases their
+source tables with Supplementary Data 14.
+
+| run_id | figure | upstream | sealed | accepted_on | accepted_by | notes |
+|---|---|---|---|---|---|---|
+| fig-AA-corsiv-20261202-b | figureS_corsiv_exclusion (the manuscript's Fig. S10) | rra-AA-crossregion-20261202 | not sealed (PI direction 2026-12-02); 2026-12-02 at 769fea15d, git_dirty true, code/ snapshot | 2026-12-15 | Kynon J. Benjamin | Module 11 stage 13, drawn in Nimbus Sans through the fontconfig override described below. Three source tables (panels a-c). |
 
 ## Implemented figures
 
