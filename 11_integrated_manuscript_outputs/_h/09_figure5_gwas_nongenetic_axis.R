@@ -29,7 +29,8 @@
 ## trait distribution that shows the depletion is trait-general: rule 1 still
 ## binds every legend, and c never reads as schizophrenia-specific. The
 ## schizophrenia locus evidence -- prioritized loci, meQTL support, coupling,
-## colocalization -- is figureS_schizophrenia_application.
+## colocalization -- is figureS_schizophrenia_application and, for the
+## evidence tiers, figureS_scz_donor_concordance a.
 ##
 ## Module 09's decision 2 is scz_application_retention = RETAIN_MAIN_TEXT, and
 ## that is honoured: panel c is Module 09's primary estimate (PGC3's published
@@ -51,7 +52,7 @@
 ##   e  what a trait's estimate tracks: accessible-chromatin enrichment of its
 ##      loci, one point per trait
 ## The category view and the annotation-by-arm correlation matrix moved to
-## figureS_schizophrenia_application e and c.
+## figureS_schizophrenia_application c and e.
 ##
 ## WHAT THIS FIGURE MAY NOT SAY
 ##  - the age panel is cross-sectional: age-associated differences, never
@@ -65,7 +66,7 @@
 ##  - never a repeat result. NO trait reaches q < 0.05 for LINE/L1 enrichment
 ##    in any region or arm; the LINE/L1 axis-link correlation is inconsistent
 ##    in sign across regions and collapses under the high-mappability
-##    restriction, so figureS_schizophrenia_application c shows BOTH arms;
+##    restriction, so figureS_schizophrenia_application e shows BOTH arms;
 ##  - the GWAS collection is European or European-dominated while the cohort is
 ##    admixed African American. The limitation attaches to the LOCUS
 ##    DEFINITION, not to the axis, which is a within-cohort rank;
@@ -176,7 +177,7 @@ if (PCT[1] < 0.02) {
 ## This is the per-trait annotation test, NOT the axis-link Spearman -- the
 ## axis-link correlation does have nominally significant LINE/L1 rows in the
 ## all_vmrs arm, in inconsistent directions, which is exactly why panel e shows
-## the high-mappability arm beside it in figureS_schizophrenia_application c.
+## the high-mappability arm beside it in figureS_schizophrenia_application e.
 l1 <- arch[annotation %like% "line_l1" & !(skipped %in% c(TRUE, "TRUE"))]
 if (any(l1$q < 0.05, na.rm = TRUE)) {
     stop("A trait now reaches q < 0.05 for LINE/L1 enrichment (",
@@ -254,7 +255,7 @@ legend_note(run_dir, FIG5, "b", paste0(
 ## one shared axis per region, with the interquartile range, the median and
 ## schizophrenia under the SAME lead-variant rule (stage 17's uniform rule),
 ## so the comparison stays inside one distribution. The category view moved
-## to figureS_schizophrenia_application e.
+## to figureS_schizophrenia_application c.
 ##
 ## The estimate is a logistic coefficient: the log-odds that a VMR lies
 ## within the flank of a trait's lead variant, per SD of the score. The old
@@ -388,7 +389,7 @@ legend_note(run_dir, FIG5, "d", paste0(
     "percentile among the traits (the share with a lower estimate). ",
     "Psychiatric and other traits, and ",
     "the traits by GWAS category, are in figureS_schizophrenia_application b ",
-    "and e. GWAS loci were defined from European or European-dominated summary ",
+    "and c. GWAS loci were defined from European or European-dominated summary ",
     "statistics; the methylation cohort is admixed African American. Extended ",
     "MHC excluded for every trait."))
 
@@ -399,7 +400,7 @@ legend_note(run_dir, FIG5, "d", paste0(
 ## annotation) against its panel-d estimate. The Spearman rho printed is
 ## stage 18's axis-link value, and the build stops unless the points
 ## reproduce it. Every annotation, in both mappability arms, is
-## figureS_schizophrenia_application c.
+## figureS_schizophrenia_application e.
 SC_ANNOT <- "accessible_any"
 sc_all <- arch[annotation == SC_ANNOT & adjustment == "technical" &
                arm == "all_vmrs" & !(skipped %in% c(TRUE, "TRUE"))]
@@ -467,7 +468,7 @@ legend_note(run_dir, FIG5, "e", paste0(
     "diamond, schizophrenia under the same rule, not part of rho; thin line, ",
     "least-squares fit to the traits, descriptive only. Every ",
     "annotation, in all VMRs and under the high-mappability restriction, is in ",
-    "figureS_schizophrenia_application c; no trait reaches q < 0.05 for LINE/L1 ",
+    "figureS_schizophrenia_application e; no trait reaches q < 0.05 for LINE/L1 ",
     "enrichment (0 of ", nrow(l1), " tests). Overlap only: no activity claim ",
     "follows."))
 

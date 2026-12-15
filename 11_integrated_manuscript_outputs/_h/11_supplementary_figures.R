@@ -13,10 +13,12 @@
 ##   figureS_environmental_axis         Module 10; shared with Figure 5b
 ##   figureS_schizophrenia_application  Module 09; b, c and e are the trait-level
 ##                                      panels (c and e moved from Figure 5,
-##                                      2026-12-10); d the locus evidence (b until
-##                                      2026-12-14); f the GWAS ancestry sensitivity
-##   figureS_scz_donor_concordance      Module 09's WA check of the prioritized
-##                                      loci, concordance only (2026-12-14)
+##                                      2026-12-10); d the GWAS ancestry
+##                                      sensitivity. Letters as the manuscript's
+##                                      hand edit of 2026-12-15
+##   figureS_scz_donor_concordance      Module 09; a the locus evidence tiers
+##                                      (moved here 2026-12-15), b the WA check
+##                                      of the prioritized loci, concordance only
 ##
 ## Each is written independently, so one blocked upstream does not stop the
 ## others.
@@ -747,10 +749,11 @@ legend_note(run_dir, S4, "a", paste(
     "schizophrenia-linked VMRs sit lower on the local genetic-control axis. The",
     "depletion is trait-general (Figure 5); schizophrenia is a typical example."))
 
-## d. Locus evidence tiers (panel b until 2026-12-14, moved after the matrix
-## because the Results cite it last; PI). Counts of loci carrying each
-## independent line of support, so the reader sees how thin or thick each tier
-## is.
+## Locus evidence tiers, figureS_scz_donor_concordance a since 2026-12-15 (the
+## manuscript's hand edit moved them there from this figure). Counts of loci
+## carrying each independent line of support, so the reader sees how thin or
+## thick each tier is. Built here, where the locus-evidence table is read, and
+## drawn with the WA check below.
 EV <- c(has_significant_risk_variant_cpg_meqtl = "CpG meQTL support",
         has_transcriptional_coupling          = "Transcriptional coupling",
         has_external_genetic_support          = "GTEx support",
@@ -764,22 +767,21 @@ ev[, tier := factor(tier, levels = rev(unname(EV)))]
 pZ2 <- ggplot(ev, aes(n_loci, tier, fill = region)) +
     geom_col(width = 0.7, position = position_dodge(width = 0.76)) +
     geom_text(aes(label = n_loci), position = position_dodge(width = 0.76),
-              hjust = -0.25, size = 2.2, colour = "black") +
+              hjust = -0.25, size = 2.5, colour = "black") +
     scale_fill_manual(values = REGION_COLORS, name = NULL) +
-    scale_x_continuous(expand = expansion(mult = c(0, 0.16))) +
-    ## Wrapped since d shares its row with the matrix (2026-12-14).
+    scale_x_continuous(expand = expansion(mult = c(0, 0.2))) +
+    ## Wrapped: a is the narrow left column of figureS_scz_donor_concordance.
     scale_y_discrete(labels = scales::label_wrap(15)) +
     labs(x = "Schizophrenia-risk loci\nwith the evidence type", y = NULL) +
     BASE_THEME + NO_TITLES + GRID_X +
-    ## Inside, in the empty upper right beside the two shortest tiers, so d
-    ## does not shrink the matrix it shares a row with (2026-12-14).
-    theme(legend.position = "inside", legend.position.inside = c(0.99, 0.99),
-          legend.justification = c(1, 1), legend.key.size = unit(8, "pt"),
-          legend.text = element_text(size = 7),
-          legend.background = element_blank(), legend.margin = margin(0, 0, 0, 0))
+    ## On top, in the row b's group key sits in, so the key covers no bar
+    ## and a's bars start level with b's rows.
+    theme(legend.position = "top", legend.key.size = unit(8, "pt"),
+          legend.text = element_text(size = 7.5),
+          legend.background = element_blank(), legend.margin = margin(0, 0, -4, 0))
 ## locus-evidence.tsv has one row per tested locus, linked to a VMR or not, so
 ## the denominator and the linked count are stated separately.
-legend_note(run_dir, S4, "d", paste0(
+ev_note <- paste0(
     "Counts of schizophrenia-risk loci carrying each evidence type, out of ",
     lev[, uniqueN(locus_id), by = region][, paste(V1, collapse = "/")],
     " PGC3 published genome-wide significant loci, of which ",
@@ -787,7 +789,7 @@ legend_note(run_dir, S4, "d", paste0(
     " are linked to a VMR (caudate/DLPFC/hippocampus). The loci come from a ",
     "mostly European multi-ancestry GWAS with European replication; the cohort ",
     "is admixed African American. The caudate magnitude claim is not supported, ",
-    "and caudate is batch-confounded."))
+    "and caudate is batch-confounded.")
 
 ## The prioritized-loci evidence grid (old panel c) is no longer drawn: the
 ## manuscript shows those loci as a supplementary table and cropped the grid
@@ -823,7 +825,7 @@ pZ3 <- psy$plot
 legend_note(run_dir, S4, "b", paste(
     psy$note, "Schizophrenia's place in the full trait distribution is Figure 5d."))
 
-## c. what a trait's estimate tracks, every annotation, both mappability arms.
+## e. what a trait's estimate tracks, every annotation, both mappability arms.
 ## Moved from Figure 5e in the 2026-12-10 redesign; Figure 5e (5d until
 ## 2026-12-14) keeps accessible chromatin in the all-VMR arm as a scatter.
 ##
@@ -870,7 +872,7 @@ pZ4 <- ggplot(ax, aes(region, alab, fill = spearman_rho)) +
           legend.title = element_text(size = 7.5, vjust = 0.9),
           legend.text = element_text(size = 7), legend.margin = margin(-2, 0, 0, 0),
           axis.text.x = element_text(size = 6.8))
-legend_note(run_dir, S4, "c", paste0(
+legend_note(run_dir, S4, "e", paste0(
     "Spearman correlation across traits between a trait's estimate (Figure 5d) ",
     "and the enrichment of its loci for each annotation, in all VMRs and under ",
     "the high-mappability restriction; stars give BH q. No trait reaches ",
@@ -881,7 +883,7 @@ legend_note(run_dir, S4, "c", paste0(
     "so its other cells are empty; a near-white tile is a correlation near ",
     "zero. Overlap only: no activity or retrotransposition claim follows."))
 
-## e. every trait by GWAS category, moved from Figure 5c in the 2026-12-10
+## c. every trait by GWAS category, moved from Figure 5c in the 2026-12-10
 ## redesign. Categories are ordered by their median, pooling regions, so the
 ## panel reads top to bottom as a gradient.
 dist17 <- traits17[in_distribution == TRUE & model == STAGE17_PRIMARY_MODEL &
@@ -901,14 +903,14 @@ pZ5 <- ggplot(dist17, aes(estimate, category)) +
     labs(x = paste("Log-odds of proximity to trait loci", LAB_PER_SD),
          y = NULL, caption = "Dashed line, schizophrenia") +
     BASE_THEME + NO_TITLES + GRID_Y
-legend_note(run_dir, S4, "e", paste0(
+legend_note(run_dir, S4, "c", paste0(
     "The ", uniqueN(dist17$tag), " traits of Figure 5d by GWAS category, one ",
     "point per trait; dashed line, schizophrenia under the same lead-variant ",
     "rule. GWAS loci were defined from European or European-dominated summary ",
     "statistics; the methylation cohort is admixed African American. Extended ",
     "MHC excluded for every trait."))
 
-## f. the GWAS side's ancestry (stage 17's ancestry sensitivity), added
+## d. the GWAS side's ancestry (stage 17's ancestry sensitivity), added
 ## 2026-12-14 so the Results' multi-ancestry sentence has a panel. The GWAS
 ## collection is European-dominated and the cohort admixed African American;
 ## no African-ancestry psychiatric GWAS yields a genome-wide significant locus,
@@ -966,39 +968,35 @@ pZ6 <- ggplot(af, aes(estimate, release, colour = region)) +
          caption = paste0("Dashed line, median of the ", uniqueN(dist17$tag), " traits")) +
     BASE_THEME + NO_TITLES + GRID_Y +
     theme(axis.text.y = element_text(lineheight = 0.9))
-legend_note(run_dir, S4, "f", paste0(
+legend_note(run_dir, S4, "d", paste0(
     "Ancestry sensitivity of the GWAS side: covariate-adjusted log-odds of ",
     "proximity to trait loci per SD of relative local genetic influence, with ",
     "95% intervals (estimate ± 1.96 SE), for the European and multi-ancestry ",
     "PGC3 schizophrenia releases and the multi-ancestry 2024 bipolar disorder ",
-    "release, under the lead-variant rule of panel e; dashed line, the median ",
+    "release, under the lead-variant rule of panel c; dashed line, the median ",
     "of the ", uniqueN(dist17$tag), " traits. Bipolar disorder has no European ",
     "release in the analysis. The African-ancestry samples are a small minority ",
     "of each multi-ancestry release, and no African-ancestry psychiatric GWAS ",
     "yields a genome-wide significant locus, so this is a partial check and not ",
     "an ancestry-matched test."))
 
-## Four rows, in the order the Results cite them (2026-12-14, PI: the locus
-## evidence moves after the matrix): the axis depletion beside the
-## psychiatric-vs-other contrast, the annotation matrix beside the locus
-## evidence, the category view at full width, which needs it for three
-## facets, and the ancestry check (f).
-## free(): the top rows would otherwise line their axes up with panel e's
-## long category labels, which squeezed a and b.
+## Four rows, as the manuscript's hand edit of 2026-12-15 lays them out: the
+## axis depletion beside the psychiatric-vs-other contrast, the category view
+## at full width, which needs it for three facets, the ancestry check, and the
+## annotation matrix last, at the width it had beside the locus evidence,
+## which moved to figureS_scz_donor_concordance a.
+## free(): the top row would otherwise line its axes up with panel c's long
+## category labels, which squeezed a and b.
 save_figure((free((pZ1 | pZ3) + plot_layout(widths = c(1, 0.8))) /
-             free((pZ4 | pZ2) + plot_layout(widths = c(1.6, 1))) /
-             pZ5 / pZ6) +
-                plot_layout(heights = c(0.95, 1.4, 1.0, 0.55)) +
+             pZ5 / pZ6 /
+             free((pZ4 | plot_spacer()) + plot_layout(widths = c(1.6, 1)))) +
+                plot_layout(heights = c(0.95, 1.0, 0.55, 1.4)) +
                 fig_tags() & TAG_THEME,
             S4, width = FIG_WIDTH_FULL, height = 9.4, fig_dir = fig_dir)
 
 write_source_data(rbind(adj, prim, fill = TRUE), paste0(S4, "_panel_a"), unname(SCZR),
                   "results/architecture-axis-tests.tsv", SCRIPT,
                   "predictor == 'local_snp_contribution_score_z'; rendered: model == 'logistic_adjusted' (lo/hi = estimate +/- 1.96 SE); the wilcoxon_rank_sum row is the direction check. Direction lower_in_scz_linked (a depletion) in all three regions; trait-general, never schizophrenia-specific",
-                  data_dir)
-write_source_data(ev, paste0(S4, "_panel_d"), unname(SCZR),
-                  "results/locus-evidence.tsv", SCRIPT,
-                  "counts of SCZ-risk loci carrying each evidence type; PGC3 published loci (mostly European multi-ancestry GWAS); caudate is batch-confounded",
                   data_dir)
 write_source_data(psy$wil, paste0(S4, "_panel_b"), unname(SCZR),
                   "_m/combined/scz-negative-control-summary-{cohort}.tsv", SCRIPT,
@@ -1008,7 +1006,7 @@ write_source_data(psy$wil, paste0(S4, "_panel_b"), unname(SCZR),
                   data_dir)
 write_source_data(ax[, .(region, annotation, adjustment, arm, n_traits, spearman_rho,
                          spearman_p, q, median_annotation_estimate, interpretation)],
-                  paste0(S4, "_panel_c"), unname(SCZR),
+                  paste0(S4, "_panel_e"), unname(SCZR),
                   "_m/combined/scz-locus-architecture-axis-link-{cohort}.tsv", SCRIPT,
                   paste("adjustment == 'technical'; both arms shown. NO trait reaches",
                         "q < 0.05 for LINE/L1 enrichment in any region or arm; the",
@@ -1018,7 +1016,7 @@ write_source_data(ax[, .(region, annotation, adjustment, arm, n_traits, spearman
                   data_dir)
 write_source_data(dist17[, .(region, model, tag, category, role, n_leads, n_linked,
                              n_background, estimate, se, p, q)],
-                  paste0(S4, "_panel_e"), unname(SCZR),
+                  paste0(S4, "_panel_c"), unname(SCZR),
                   "_m/combined/scz-negative-control-traits-{cohort}.tsv", SCRIPT,
                   paste("in_distribution == TRUE; model ==", STAGE17_PRIMARY_MODEL,
                         "; estimate is the log-odds of trait-locus proximity per SD of",
@@ -1027,7 +1025,7 @@ write_source_data(dist17[, .(region, model, tag, category, role, n_leads, n_link
 write_source_data(merge(af[, .(region, tag, release = one_line(as.character(release)),
                                n_leads, estimate, se, lo, hi)],
                         anc_med, by = "region"),
-                  paste0(S4, "_panel_f"), unname(SCZR),
+                  paste0(S4, "_panel_d"), unname(SCZR),
                   "_m/combined/scz-negative-control-ancestry-{cohort}.tsv; _m/combined/scz-negative-control-traits-{cohort}.tsv",
                   SCRIPT,
                   paste("model ==", STAGE17_PRIMARY_MODEL, "; ancestry-sensitivity",
@@ -1060,7 +1058,7 @@ write_source_data(pri, paste0(S4, "_prioritized_loci"), unname(SCZR),
 S4W <- paste0("figureS_scz_donor_concordance", arm)
 if (cohort != "AA") {
     message("[skip] ", S4W, ": the WA check re-tests the Black American leads; ",
-            "there is no ", cohort, " arm")
+            "there is no ", cohort, " arm, so its locus evidence (a) is not drawn")
 } else {
     M09 <- "09_schizophrenia_gwas_loci"
     ng9 <- read_accepted_nongating_runs(M09)
@@ -1186,7 +1184,8 @@ if (cohort != "AA") {
         theme(legend.position = "top", legend.margin = margin(0, 0, -4, 0),
               strip.background = element_blank(),
               strip.text = element_text(face = "bold", size = 9, hjust = 0))
-    legend_note(run_dir, S4W, "a", paste0(
+    legend_note(run_dir, S4W, "a", ev_note)
+    legend_note(run_dir, S4W, "b", paste0(
         "For each prioritized schizophrenia locus, the lead risk-variant x CpG ",
         "pair of the Black American (BA) analysis and the same pair re-tested in ",
         "the white American (WA) donors under the same covariate model, with ",
@@ -1203,15 +1202,28 @@ if (cohort != "AA") {
         "between the groups is tested, and a WA interval crossing zero, with ",
         paste(range(ea_n$ea_n), collapse = "-"), " donors, is not evidence of a ",
         "group-specific effect. Bold, the top-ranked locus in its region."))
-    save_figure(pW, S4W, width = FIG_WIDTH_THREEQ,
-                height = 5.4, fig_dir = fig_dir)
+    ## a, the evidence tiers, in a column of its own beside b (the manuscript's
+    ## hand edit, 2026-12-15), and taller than the half column it had there, so
+    ## its bars and counts read at print size; the spacer below it keeps b's
+    ## rows at their height. S4W_A_HEIGHT is a's share of the column.
+    S4W_A_HEIGHT <- 0.7
+    save_figure((free(pZ2 / plot_spacer() +
+                      plot_layout(heights = c(S4W_A_HEIGHT, 1 - S4W_A_HEIGHT))) |
+                 pW) +
+                    plot_layout(widths = c(0.75, 1)) +
+                    fig_tags() & TAG_THEME,
+                S4W, width = FIG_WIDTH_FULL, height = 5.0, fig_dir = fig_dir)
+    write_source_data(ev, paste0(S4W, "_panel_a"), unname(SCZR),
+                      "results/locus-evidence.tsv", SCRIPT,
+                      "counts of SCZ-risk loci carrying each evidence type; PGC3 published loci (mostly European multi-ancestry GWAS); caudate is batch-confounded; figureS_schizophrenia_application d until 2026-12-15",
+                      data_dir)
     write_source_data(
         ld[, .(region, rank, locus_id, index_snp, risk_variant_id, variant, proxy,
                ld_r2, cpg_id, vmr_id, ba_n = ba_n[region], aa_slope, aa_slope_se,
                aa_pval, ea_status, ea_n, ea_slope, ea_slope_se, ea_pval,
                sign_agrees = sign_ok, bonferroni_alpha = B_ALPHA,
                reproduces_bonferroni = bonf)],
-        paste0(S4W, "_panel_a"), EA_RUN, "results/ea-pair-tests.tsv; results/ea-locus-reading.tsv",
+        paste0(S4W, "_panel_b"), EA_RUN, "results/ea-pair-tests.tsv; results/ea-locus-reading.tsv",
         SCRIPT,
         paste("is_lead_pair == TRUE; one row per prioritized locus; aa_* from the",
               "BA Module 05 runs, ea_* re-tested in WA donors; concordance only,",
